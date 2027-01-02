@@ -19,8 +19,10 @@ from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.items.common import DoneKind, Owner, Status
+from jess.commands.items.common import DoneKind, Mode, Owner, Preset, Status
 from jess.commands.objectives.weeks import WEEK, earlier_week, same_week
+from jess.commands.pace.ratios import Ratios, corrected
+from jess.commands.pace.reading import read_ratios
 from jess.commands.planning.settled import asked_about
 from jess.commands.series.engine import OccurrenceStatus
 from jess.commands.series.rules import comes_at
@@ -49,6 +51,7 @@ class Wanted:
     # The week you moved it to, by its first day
     plan_from: date | None
     priority: Priority | None
+    # As it was said: what a plan gives it is its `length`
     estimate: int | None
     splittable: bool
     # Never moved once it has a block
@@ -60,6 +63,14 @@ class Wanted:
     # For something with tasks under it: the length of those that aren't planned here, done ones included
     elsewhere: int = 0
     has_tasks: bool = False
+    mode: Mode | None = None
+    # How long such things take against what is said
+    ratio: float = 1.0
+
+    @property
+    def length(self) -> int | None:
+        """How long it takes, as far as Jess knows (D201)."""
+        return None if self.estimate is None else corrected(self.estimate, self.ratio)
 
 
 @dataclass
@@ -80,6 +91,10 @@ class _Items:
         while parent is not None and parent in self.rows:
             yield parent
             parent = self.rows[parent].parent_id
+
+    def project_of(self, item_id: UUID) -> UUID | None:
+        """The nearest one above it."""
+        return next((each for each in self.above(item_id) if self.rows[each].preset == Preset.PROJECT), None)
 
     def to_do(self, item_id: UUID) -> bool:
         row = self.rows[item_id]
@@ -120,22 +135,29 @@ class _Items:
 async def read_wanted(session: AsyncSession, first: date, weeks: int, zone: ZoneInfo) -> list[Wanted]:
     """The tasks to plan in so many weeks from their first day, the oldest first."""
     columns = (Item.id, Item.parent_id, Item.title, Item.state, Item.status, Item.owner, Item.done_kind, Item.due)
-    more = (Item.priority, Item.estimate_min, Item.splittable, Item.fixed, Item.plan_from)
+    more = (Item.priority, Item.estimate_min, Item.splittable, Item.fixed, Item.plan_from, Item.mode, Item.preset)
     # The dropped ones count for nothing; the finished ones took some of the time of what they are under
     query = select(*columns, *more).where(Item.status != Status.DROPPED).order_by(Item.id)
     rows = {row.id: row for row in await session.execute(query)}
     items = _Items(rows, await _objectives(session, first, weeks), await _blockers(session), await asked_about(session))
     repeating = await _occurrences(session)
-    planned = items.planned(repeating)
+    planned, ratios = items.planned(repeating), await read_ratios(session)
     return [
-        _wanted(items, rows[each], repeating.get(each), planned, zone)
+        _wanted(items, rows[each], repeating.get(each), planned, zone, ratios)
         for each in rows
         # One that repeats, with nothing open, has nothing to do yet
         if each in planned and (each not in repeating or repeating[each] is not None)
     ]
 
 
-def _wanted(items: _Items, row: _Item, occurrence: Any, planned: set[UUID], zone: ZoneInfo) -> Wanted:  # noqa: ANN401
+def _wanted(  # noqa: PLR0913, PLR0917 - the item, and all that says how it is planned
+    items: _Items,
+    row: _Item,
+    occurrence: Any,  # noqa: ANN401
+    planned: set[UUID],
+    zone: ZoneInfo,
+    ratios: Ratios,
+) -> Wanted:
     due, due_at, from_at = row.due, None, None
     if occurrence is not None:
         due = occurrence.due_on
@@ -146,7 +168,7 @@ def _wanted(items: _Items, row: _Item, occurrence: Any, planned: set[UUID], zone
     if row.plan_from is not None:
         later = comes_at(row.plan_from, None, zone)
         from_at = max(from_at, later) if from_at else later
-    has_tasks = bool(items.under[row.id])
+    has_tasks, mode = bool(items.under[row.id]), Mode(row.mode) if row.mode else None
     return Wanted(
         id=row.id,
         title=row.title,
@@ -164,6 +186,8 @@ def _wanted(items: _Items, row: _Item, occurrence: Any, planned: set[UUID], zone
         waits_for=items.waits_for(row.id),
         elsewhere=items.lengths_elsewhere(row.id, planned) if has_tasks else 0,
         has_tasks=has_tasks,
+        mode=mode,
+        ratio=ratios.of(mode, items.project_of(row.id)),
     )
 
 

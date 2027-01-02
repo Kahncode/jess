@@ -22,6 +22,7 @@ from jess.commands import (
     effects,
     free_times,
     from_apps,
+    goals,
     going_through,
     home_route,
     importing,
@@ -75,6 +76,7 @@ from jess.commands import (
     writing,
 )
 from jess.commands.layer import COMMANDS, Actor, Command, CommandError, Done, Executed, NotFoundError, execute
+from jess.commands.pace import learning as pace
 from jess.commands.undo import undo
 
 __all__ = [
@@ -103,6 +105,7 @@ __all__ = [
     "execute",
     "free_times",
     "from_apps",
+    "goals",
     "going_through",
     "home_route",
     "importing",
@@ -125,6 +128,7 @@ __all__ = [
     "objectives",
     "onboarding",
     "own_events",
+    "pace",
     "pauses",
     "people",
     "places",

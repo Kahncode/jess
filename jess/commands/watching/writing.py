@@ -2,7 +2,7 @@
 The run that writes a script that watches (tech §3.3, D199): one typed answer of a model at a time, with no tool.
 
 It gets the words of the page, or the service's answer, once nothing in them seems to give orders, and what you want to
-be told of. What it writes is checked as any script, then tried on that text: it has to recognise it, and to say what the
+be told of, or the number of a goal to read there. What it writes is checked as any script, then tried on that text: it has to recognise it, and to say what the
 model itself read there.
 """
 
@@ -53,6 +53,8 @@ class WatchScript(BaseModel):
     can_tell: bool
     # Whether it has happened already, as the text says
     happened: bool = False
+    # For a script that reads a number: that number, as the text has it today
+    number: float | None = None
     code: Annotated[str, Field(max_length=30_000), AfterValidator(_plain)] = ""
     tests: Annotated[str, Field(max_length=30_000), AfterValidator(_plain)] = ""
 
@@ -73,7 +75,7 @@ class NoWatchWrittenError(CommandError):
 
 @dataclass(frozen=True)
 class Asked:
-    # After "when": "the ski pass goes on sale"
+    # After "when": "the ski pass goes on sale". Of a number: what it is, "what is left of the loan, in euros"
     says: str
     target: Target
     space_id: UUID | None
@@ -82,6 +84,8 @@ class Asked:
     why: str = ""
     # Where the page was at first
     lands: str | None = None
+    # It reads a number, and tells of nothing
+    of_number: bool = False
 
 
 @dataclass(frozen=True)
@@ -164,11 +168,23 @@ async def _try(at: _At, told: str) -> Written | str:
         seen = await run_watch(bench, at.name, result.tree[path], Look(text=at.read.text))
     except CantTellError as error:
         return _again(f"It passed its checks, then failed on the text above. {error}", said)
-    if seen.came_true is not None and seen.came_true != said.happened:
-        return _again(f"On the text above, came_true is {seen.came_true}, and you say {said.happened}", said)
-    wanted = Wanted(files, f"tell when {at.asked.says}"[:200], at.asked.space_id)
+    if (wrong := _differs(at.asked, seen, said)) is not None:
+        return _again(wrong, said)
+    does = f"read {at.asked.says}" if at.asked.of_number else f"tell when {at.asked.says}"
+    wanted = Wanted(files, does[:200], at.asked.space_id)
     await keep(bench, at.held.work(_COMMANDS), wanted, at.library, made=result, by=KeepWatch)
     return Written(at.name, at.read, seen, said.happened)
+
+
+def _differs(asked: Asked, seen: Seen, said: WatchScript) -> str | None:
+    """What the script sees beside what the model read itself, when they aren't the same."""
+    if asked.of_number:
+        if seen.number is not None and seen.number == said.number:
+            return None
+        return f"On the text above, number is {seen.number}, and you say {said.number}"
+    if seen.came_true is not None and seen.came_true != said.happened:
+        return f"On the text above, came_true is {seen.came_true}, and you say {said.happened}"
+    return None
 
 
 async def _answer(at: _At, told: str) -> WatchScript:
@@ -191,16 +207,16 @@ async def _answer(at: _At, told: str) -> WatchScript:
         return None
 
     material = Material(at.read.found_in, "What it says now", at.read.text[:_SHOWN])
-    return await read_outside(
-        held, model, prompt("write-watch", name), material, WatchScript, beside=told, problem=problem
-    )
+    instructions = prompt("write-reading" if at.asked.of_number else "write-watch", name)
+    return await read_outside(held, model, instructions, material, WatchScript, beside=told, problem=problem)
 
 
 def _told(at: _At) -> str:
     where = f"the page {at.asked.target.page}" if at.asked.target.page else f"{at.read.name}, a service they connected"
+    wants = f"to follow this number: {at.asked.says}" if at.asked.of_number else f"to be told when {at.asked.says}"
     return (
         f"Write {script_path(at.name)}, whose tests import library.scripts.{at.name}.\n"
-        f"The user wants to be told when {at.asked.says}.\nThe text is from {where}."
+        f"The user wants {wants}.\nThe text is from {where}."
     )
 
 

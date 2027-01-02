@@ -14,7 +14,7 @@ import re
 import uuid
 from urllib.parse import urlsplit
 
-from jess_host.doctor.core import Result, Status, check
+from jess_host.doctor.core import Result, Status, check, could_not_check
 from jess_host.doctor.facts import ApiRoute, Container, Context, FactUnavailableError, is_loopback
 
 # The only routes open without a session: the options and the answer of signing in and of a setup code, whether the
@@ -65,7 +65,12 @@ def api_sessions(context: Context) -> list[Result]:
             if (route.method, route.path) not in PUBLIC_ROUTES:
                 results.append(_open(route, "is declared public"))
             continue
-        status = context.host.http_status(route.method, base + _fill(route.path), *_request(route, origin))
+        try:
+            status = context.host.http_status(route.method, base + _fill(route.path), *_request(route, origin))
+        except FactUnavailableError as error:
+            # The routes found open before it are still told
+            results.append(could_not_check("api-sessions", error))
+            break
         if status != _SIGNED_OUT:
             results.append(_open(route, f"answers {status} without a session, not 401"))
     if not results:

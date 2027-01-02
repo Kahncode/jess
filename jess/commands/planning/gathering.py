@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.busy import BusyRange
 from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.planning.blocks import BlockNow
+from jess.commands.planning.capacity import read_capacity
 from jess.commands.planning.lengths import lengths, lengths_later
 from jess.commands.planning.rules import Hours, as_spans, read_hours
 from jess.commands.planning.sources import read_blocks, read_titles
@@ -105,7 +106,7 @@ class Gathered:
     movable: tuple[BlockNow, ...]
     # Those others of these weeks
     staying: tuple[BlockNow, ...]
-    # The solver's rules by id: the rule of yours each one comes from
+    # The solver's rules by id: the rule of yours each one comes from. What you usually get done comes from none
     origins: dict[UUID, UUID]
     # Those with no time in common with who they need in these weeks: whose hours don't meet
     unmet: dict[UUID, Unmet]
@@ -167,7 +168,7 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
         busy=_as_busy(busy),
         pinned=fixed,
         current=tuple(task_block(each) for each in movable if each.item_id in minutes),
-        rules=hours.rules,
+        rules=(*hours.rules, *await read_capacity(session, every, horizon.days, horizon.zone)),
         exceptions=hours.exceptions | _yes(focus, hours),
     )
     titles = await read_titles(session, {*ids, *(each.item_id for each in movable)})

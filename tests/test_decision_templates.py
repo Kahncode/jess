@@ -78,24 +78,32 @@ def test_an_answer_must_fit_its_card(payload: dict[str, Any], answer: dict[str, 
 
 
 # Wednesday 6 January 2027, 23:30 in Paris (22:30 UTC)
-NOW = datetime(2027, 1, 6, 22, 30, tzinfo=UTC)
+WEDNESDAY = datetime(2027, 1, 6, 22, 30, tzinfo=UTC)
+# Friday 8 and Sunday 10 January 2027, 10:00 in Paris
+FRIDAY = datetime(2027, 1, 8, 9, 0, tzinfo=UTC)
+SUNDAY = datetime(2027, 1, 10, 9, 0, tzinfo=UTC)
 PARIS = ZoneInfo("Europe/Paris")
 
 
 @pytest.mark.parametrize(
-    ("decide_by", "group"),
+    ("now", "decide_by", "group"),
     [
-        (None, "no_rush"),
-        (datetime(2027, 1, 5, 9, 0, tzinfo=UTC), "today"),
-        (datetime(2027, 1, 6, 22, 59, tzinfo=UTC), "today"),
+        (WEDNESDAY, None, "no_rush"),
+        (WEDNESDAY, datetime(2027, 1, 5, 9, 0, tzinfo=UTC), "today"),
+        (WEDNESDAY, datetime(2027, 1, 6, 22, 59, tzinfo=UTC), "today"),
         # Midnight in Paris: tomorrow
-        (datetime(2027, 1, 6, 23, 0, tzinfo=UTC), "this_week"),
-        (datetime(2027, 1, 10, 22, 59, tzinfo=UTC), "this_week"),
+        (WEDNESDAY, datetime(2027, 1, 6, 23, 0, tzinfo=UTC), "this_week"),
+        (WEDNESDAY, datetime(2027, 1, 10, 22, 59, tzinfo=UTC), "this_week"),
         # Monday in Paris
-        (datetime(2027, 1, 10, 23, 0, tzinfo=UTC), "no_rush"),
+        (WEDNESDAY, datetime(2027, 1, 10, 23, 0, tzinfo=UTC), "no_rush"),
+        # Late in the week, three days ahead: to the end of Monday, then of Wednesday, in Paris
+        (FRIDAY, datetime(2027, 1, 11, 22, 59, tzinfo=UTC), "this_week"),
+        (FRIDAY, datetime(2027, 1, 11, 23, 0, tzinfo=UTC), "no_rush"),
+        (SUNDAY, datetime(2027, 1, 13, 22, 59, tzinfo=UTC), "this_week"),
+        (SUNDAY, datetime(2027, 1, 13, 23, 0, tzinfo=UTC), "no_rush"),
     ],
 )
 def test_the_inbox_groups_cards_by_their_decide_by_in_the_home_time_zone(
-    decide_by: datetime | None, group: str
+    now: datetime, decide_by: datetime | None, group: str
 ) -> None:
-    assert inbox_group(decide_by, NOW, PARIS) == group
+    assert inbox_group(decide_by, now, PARIS) == group

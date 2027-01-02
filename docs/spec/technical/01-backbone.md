@@ -270,7 +270,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - the send probe: a drafts-only Gmail token can't send (§1.5);
   - that the tailnet is the only listener (§1.9): Jess listening publicly is a failure, another program or SSH doing so is a warning;
   - when the home route is on: `home-exit` reachable only from the home route's proxy, Jess's own tailnet address not reachable through it, and its public IP different from the VPS's (§5.5). An address reached is a failure that names the step of the guide to follow again: Tailscale's rule is what holds here (D191).
-- Failures go to Activity and notify as "a failure of something you depend on" [features §22].
+- Failures go to Activity and notify as "a failure of something you depend on" [features §22]. A check that timed out is made once more, later in the same run. One that still can't be made counts as a failure for an update, but its card says that it couldn't be made, not that the server may be less protected.
 - **No insecure defaults** [features §2]: every security setting ships in its safe position; a setting that weakens protection must be turned on explicitly, and the self-check reports it while it's on.
 
 ### 1.19 Themes

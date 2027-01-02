@@ -167,13 +167,17 @@ type Group = Literal["today", "this_week", "no_rush"]
 
 
 def inbox_group(decide_by: datetime | None, now: datetime, zone: ZoneInfo) -> Group:
-    """Due by the end of today or before, by the end of Sunday, or later or never, in the user's time zone."""
+    """
+    Due by the end of today or before, this week, or later or never, in the user's time zone.
+
+    This week ends with Sunday, or with the third day after today when that is later (D210).
+    """
     if decide_by is None:
         return "no_rush"
     today = now.astimezone(zone).date()
     if decide_by < datetime.combine(today + timedelta(days=1), time(), zone):
         return "today"
-    if decide_by < datetime.combine(today + timedelta(days=7 - today.weekday()), time(), zone):
+    if decide_by < datetime.combine(today + timedelta(days=max(7 - today.weekday(), 4)), time(), zone):
         return "this_week"
     return "no_rush"
 

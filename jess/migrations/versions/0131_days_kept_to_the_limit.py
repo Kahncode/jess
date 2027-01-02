@@ -1,8 +1,8 @@
 """
 Days you keep to your limit, whatever is urgent, and the replan that was asked for it
 
-Revision ID: 0129
-Revises: 0128
+Revision ID: 0131
+Revises: 0130
 Create Date: 2027-01-02
 """
 
@@ -20,8 +20,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0129"
-down_revision: str | None = "0128"
+revision: str = "0131"
+down_revision: str | None = "0130"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

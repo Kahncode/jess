@@ -13,6 +13,7 @@ from jess.api.dependencies import Session
 from jess.api.items import REFUSED, run
 from jess.api.written import Written
 from jess.commands.items.common import ItemView
+from jess.commands.pace.reading import LearnedPace, read_pace
 from jess.commands.planning.days import PlanDay, read_days
 from jess.commands.planning.moving import UnpinBlock, move_block
 from jess.commands.planning.place import BlockPlace, read_place
@@ -68,6 +69,12 @@ async def get_days(
     if not timedelta(0) <= last - first < LONGEST:
         raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, "The last day comes after the first, within 100 days")
     return await read_days(session, first, last, clock.now())
+
+
+@router.get("/plan/learned")
+async def get_learned(session: Session) -> LearnedPace:
+    """What you usually get done in a day, and how long things take against what was said, each with what it rests on."""
+    return await read_pace(session)
 
 
 @router.get("/plan/slipped/{day}")

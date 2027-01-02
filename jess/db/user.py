@@ -34,6 +34,9 @@ BOOKKEEPING_TABLES = frozenset(
     {
         "asked_tasks",
         "look_backs",
+        # What reads a measure by itself, and the goals one was thought of for: the engine's, beside the measures
+        "measure_looks",
+        "measure_proposals",
         "script_repairs",
         "users",
         "change_sets",
@@ -94,6 +97,11 @@ BOOKKEEPING_TABLES = frozenset(
         "new_tasks",
         "seen_conflicts",
         "passed_times",
+        # What was seen of your days, and what is learned from it: worked out again each night
+        "finished_tasks",
+        "day_times",
+        "learned_ratios",
+        "learned_capacities",
         # What your rules in your own words answered: asked again when it isn't there
         "rule_answers",
         "model_prices",

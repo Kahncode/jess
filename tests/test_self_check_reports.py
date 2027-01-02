@@ -31,8 +31,9 @@ async def admin(
         yield client
 
 
-async def report(admin: AsyncClient, *failing: str, day: int = 1) -> bool:
-    failures = [{"id": each, "message": f"{each} is open to <all>"} for each in failing]
+async def report(admin: AsyncClient, *failing: str, unmade: tuple[str, ...] = (), day: int = 1) -> bool:
+    failures = [{"id": each, "message": f"{each} is open to <all>", "made": True} for each in failing]
+    failures += [{"id": each, "message": f"Could not check: {each}", "made": False} for each in unmade]
     body = {"failures": failures, "happened_at": f"2026-12-{day:02}T03:00:00Z"}
     told = await admin.post("/admin/self-check/results", json=body)
     assert told.status_code == 200, told.text
@@ -93,6 +94,23 @@ async def test_a_card_you_closed_stays_closed_until_the_check_passed_and_fails_a
     assert await report(admin)
     assert await report(admin, "listeners")
     assert len(await today(api)) == 1
+
+
+async def test_a_check_that_couldnt_be_made_says_so_and_asks_again_once_it_really_fails(
+    api: AsyncClient, admin: AsyncClient
+) -> None:
+    await report(admin, unmade=("listeners",))
+    [card] = await today(api)
+    assert "couldn't be made" in card["payload"]["title"]
+    assert "less protected" not in card["payload"]["line"]
+    await close(api, card, "leave")
+    assert not await report(admin, unmade=("listeners",))
+
+    assert await report(admin, "listeners", unmade=("sandbox",))
+    [failing] = await today(api)
+    assert failing["payload"]["title"] == "A safety check of your server failed"
+    assert "less protected" in failing["payload"]["line"]
+    assert "Could not check: sandbox" in failing["payload"]["line"]
 
 
 async def test_one_you_said_you_fixed_comes_back_if_it_still_fails(api: AsyncClient, admin: AsyncClient) -> None:

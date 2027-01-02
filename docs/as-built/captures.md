@@ -51,7 +51,7 @@ A thread of emails is a capture too, of the source `mail`, which no device can a
 
 ### Usual lengths
 
-`jess/commands/learning/lengths.py`: the median length of the last 20 tasks done of one mode in one project (the nearest above, or none), once there are three. The model is told them, and code uses them wherever you didn't say the length, in a capture, in a chat and for the steps of a split. With fewer, or in a project that is new or still unclear, the model's own estimate stays. A task already there keeps its length.
+`jess/commands/learning/lengths.py`: the median length of the last 20 tasks done of one mode in one project (the nearest above, or none), once there are three. The model is told them, and code uses them wherever you didn't say the length, in a capture, in a chat and for the steps of a split. With fewer, or in a project that is new or still unclear, the model's own estimate stays. A task already there keeps its length. These are lengths as said: a plan corrects them by [what is learned](scheduling.md#what-is-learned).
 
 ### Adding without asking
 

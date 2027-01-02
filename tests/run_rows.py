@@ -164,6 +164,13 @@ APP_IMPORTER: Tools = dict.fromkeys(
 )
 # A page, or a read of a service, watched until something happens there. The script is written by a run of its own
 TELLS_WHEN = {"tell_me_when": {"conditions.watch"}}
+# A goal's number, as you say it in a chat, where its page or service is one you gave. And what serves it
+GOALS = {
+    "goals_add_reading": {"measures.add_reading"},
+    "goals_read": set[str](),
+    "goals_serve": {"items.link", "items.unlink"},
+}
+MEASURES = {"goals_measure": {"measures.remove", "measures.set"}}
 # The run that looks at a dump and groups it: its two tools read that dump, and nothing leaves (test_importing_security.py)
 IMPORTER: Tools = dict.fromkeys(("import_list", "import_read"), frozenset[str]())
 # The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
@@ -194,6 +201,7 @@ IN_SCRIPTS: Tools = (
     | GO_THROUGH
     | SERVICES_IN_SCRIPTS
     | APP_IMPORTER
+    | GOALS
 )
 # In a chat of another agent, only what is in the spaces of its key: nothing of Drive
 AGENTS_CHAT = (
@@ -231,7 +239,9 @@ AGENT_RUNS: dict[str, Tools | None] = {
     | ON_TASKS
     | THEME
     | IMPORTS
-    | TELLS_WHEN,
+    | TELLS_WHEN
+    | GOALS
+    | MEASURES,
     # A part of your own in a routine, by itself or as a chat
     "routine_part": WATCHED | KEEP_IN_ROUTINE,
     # A part tried before it is saved: it changes nothing

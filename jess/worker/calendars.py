@@ -9,6 +9,7 @@ from jess.commands.mail.polling import queue_due_mail
 from jess.commands.mail_follow_ups.routine import turn_on as follow_up
 from jess.commands.mail_sorting.routine import turn_on as sort_mail
 from jess.commands.meeting_notes.routine import turn_on as make_notes
+from jess.commands.pace.learning import turn_on as learn_pace
 from jess.commands.people.looking_back import queue_looking_back
 from jess.commands.people.touch_routine import turn_on as keep_in_touch
 from jess.commands.planning.checking import turn_on
@@ -36,6 +37,7 @@ async def poll_pass(database: Database, now: datetime) -> None:
             await queue_settling(session, now)
             await turn_on(session, now)
             await look_for_slipped(session, now)
+            await learn_pace(session, now)
             await sort_mail(session, now)
             await follow_up(session, now)
             await make_notes(session, now)

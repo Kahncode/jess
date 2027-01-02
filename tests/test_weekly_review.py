@@ -217,6 +217,25 @@ async def test_nothing_is_chosen_before_you_keep_it_nor_suggested_again_once_lef
     assert "Taxes" in titles((await desk.read())["next_week"]["suggestions"])
 
 
+async def test_a_goal_that_is_behind_comes_first_after_what_is_due(desk: ReviewDesk) -> None:
+    plan = desk.plan
+    year: dict[str, Any] = {"time_box_start": date(2026, 1, 1), "time_box_end": date(2027, 1, 31)}
+    await plan.task("Going well", None, preset=Preset.GOAL, **year)
+    await plan.task("Well done", 6_000, parent_id=plan.ids["Going well"])
+    await plan.run(Complete(item_id=plan.ids["Well done"]))
+    await plan.task("Its next step", parent_id=plan.ids["Going well"])
+    await plan.task("Falls behind", None, preset=Preset.GOAL, **year)
+    await plan.task("Step behind", parent_id=plan.ids["Falls behind"])
+    await plan.task("Taxes", due=date(2026, 12, 31))
+    await desk.comes(FRIDAY)
+    suggested = (await desk.read())["next_week"]["suggestions"]
+    assert [(each["item"]["title"], each["why"]) for each in suggested] == [
+        ("Taxes", "due"),
+        ("Step behind", "goal"),
+        ("Its next step", "goal"),
+    ]
+
+
 async def test_plan_my_week_plans_the_week_after_alone_with_one_undo(desk: ReviewDesk) -> None:
     plan = desk.plan
     await plan.task("Quote")

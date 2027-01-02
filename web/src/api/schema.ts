@@ -1762,6 +1762,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Goals
+         * @description The open goals that are in no other, each with those in it.
+         */
+        get: operations["get_goals_api_goals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Goal
+         * @description One, whatever its state, with its readings.
+         */
+        get: operations["get_goal_api_goals__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{item_id}/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Measure
+         * @description How it is measured from now on. One read by a script is read at once, in the background, then at its rhythm.
+         */
+        put: operations["set_measure_api_goals__item_id__measure_put"];
+        post?: never;
+        /**
+         * Remove Measure
+         * @description Back to the work done on it. 409 `no_measure` when it has none.
+         */
+        delete: operations["remove_measure_api_goals__item_id__measure_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{item_id}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Reading
+         * @description Where it is, as you say. 409 `counted_by_itself` for a number counted from tasks.
+         */
+        post: operations["add_reading_api_goals__item_id__readings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/home-route": {
         parameters: {
             query?: never;
@@ -4744,6 +4828,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/learned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Learned
+         * @description What you usually get done in a day, and how long things take against what was said, each with what it rests on.
+         */
+        get: operations["get_learned_api_plan_learned_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan/replan": {
         parameters: {
             query?: never;
@@ -7686,7 +7790,7 @@ export interface components {
             project_id: string | null;
             /** Read First */
             read_first: boolean;
-            source: components["schemas"]["Source"];
+            source: components["schemas"]["jess__commands__captures__views__Source"];
             /** Source Id */
             source_id: string | null;
             /** Space Id */
@@ -9971,11 +10075,111 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /** GoalDetail */
+        GoalDetail: {
+            /** Ends On */
+            ends_on: string | null;
+            going: components["schemas"]["jess__commands__goals__standing__Going"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key Results */
+            key_results: components["schemas"]["GoalNumber"][];
+            measure: components["schemas"]["MeasureView"] | null;
+            /** Nothing Serves */
+            nothing_serves: boolean;
+            /** Read At */
+            read_at: string | null;
+            /** Readings */
+            readings: components["schemas"]["ReadingView"][];
+            /** Should Be */
+            should_be: number | null;
+            /** Start */
+            start: number | null;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            status: components["schemas"]["Status"];
+            /** Target */
+            target: number;
+            /** Title */
+            title: string;
+            /** Value */
+            value: number | null;
+        };
         /**
-         * Going
-         * @enum {string}
+         * GoalNumber
+         * @description A goal with its number. Without a measure, that is the work done for it, in % of all there is.
          */
-        Going: "grouping" | "parts" | "paused" | "stopped" | "done";
+        GoalNumber: {
+            /** Ends On */
+            ends_on: string | null;
+            going: components["schemas"]["jess__commands__goals__standing__Going"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            measure: components["schemas"]["MeasureView"] | null;
+            /** Nothing Serves */
+            nothing_serves: boolean;
+            /** Read At */
+            read_at: string | null;
+            /** Should Be */
+            should_be: number | null;
+            /** Start */
+            start: number | null;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            status: components["schemas"]["Status"];
+            /** Target */
+            target: number;
+            /** Title */
+            title: string;
+            /** Value */
+            value: number | null;
+        };
+        /** GoalView */
+        GoalView: {
+            /** Ends On */
+            ends_on: string | null;
+            going: components["schemas"]["jess__commands__goals__standing__Going"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key Results */
+            key_results: components["schemas"]["GoalNumber"][];
+            measure: components["schemas"]["MeasureView"] | null;
+            /** Nothing Serves */
+            nothing_serves: boolean;
+            /** Read At */
+            read_at: string | null;
+            /** Should Be */
+            should_be: number | null;
+            /** Start */
+            start: number | null;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            status: components["schemas"]["Status"];
+            /** Target */
+            target: number;
+            /** Title */
+            title: string;
+            /** Value */
+            value: number | null;
+        };
         /** GoingBackView */
         GoingBackView: {
             /** Earliest */
@@ -10511,7 +10715,7 @@ export interface components {
             failure: string | null;
             /** From App */
             from_app: boolean;
-            going: components["schemas"]["Going"] | null;
+            going: components["schemas"]["jess__commands__imports__views__Going"] | null;
             /**
              * Id
              * Format: uuid
@@ -10754,6 +10958,8 @@ export interface components {
             place_id: string | null;
             /** Plan From */
             plan_from: string | null;
+            /** Planned Min */
+            planned_min: number | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
@@ -11276,6 +11482,30 @@ export interface components {
             sender: string;
         };
         /**
+         * LearnedLength
+         * @description How long things take against what was said: 1.5 is half as long again. A project has one for each mode.
+         */
+        LearnedLength: {
+            mode?: components["schemas"]["Mode"] | null;
+            /**
+             * Of
+             * @enum {string}
+             */
+            of: "everything" | "mode" | "project";
+            /** Project Id */
+            project_id?: string | null;
+            /** Ratio */
+            ratio: number;
+            /** Tasks */
+            tasks: number;
+        };
+        /** LearnedPace */
+        LearnedPace: {
+            /** Lengths */
+            lengths: components["schemas"]["LearnedLength"][];
+            usual_day: components["schemas"]["UsualDay"] | null;
+        };
+        /**
          * Left
          * @description Why a write couldn't be taken back.
          * @enum {string}
@@ -11697,6 +11927,25 @@ export interface components {
             /** Ways */
             ways: components["schemas"]["shared__mcp_contract__Way"][];
         };
+        /** MeasureView */
+        MeasureView: {
+            asked_every: components["schemas"]["ReviewRhythm"] | null;
+            /** Cannot Read */
+            cannot_read: string | null;
+            /** Every Min */
+            every_min: number | null;
+            method: components["schemas"]["Method"];
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+            /** Tool Id */
+            tool_id: string | null;
+            /** Unit */
+            unit: string | null;
+            /** Untrusted */
+            untrusted: boolean;
+        };
         /**
          * MeetingChecked
          * @description What code looked at for a meeting agreed by email, whose event an approval creates.
@@ -11855,6 +12104,11 @@ export interface components {
             /** Used */
             used: number;
         };
+        /**
+         * Method
+         * @enum {string}
+         */
+        Method: "asked" | "derived" | "script";
         /**
          * MissedBeside
          * @description What the missed card holds, and the reminders that came late meanwhile: they always come.
@@ -12224,6 +12478,32 @@ export interface components {
             /** Who */
             who?: string | null;
         };
+        /**
+         * NewMeasure
+         * @description A number to reach, and how it is known. One that goes down has a target under its start.
+         */
+        NewMeasure: {
+            /** Arguments */
+            arguments?: {
+                [key: string]: unknown;
+            } | null;
+            asked_every?: components["schemas"]["ReviewRhythm"] | null;
+            /** Every Min */
+            every_min?: number | null;
+            method: components["schemas"]["Method"];
+            /** Name */
+            name: string;
+            /** Page */
+            page?: string | null;
+            /** Start */
+            start?: number | string | null;
+            /** Target */
+            target: number | string;
+            /** Tool Id */
+            tool_id?: string | null;
+            /** Unit */
+            unit?: string | null;
+        };
         /** NewMessage */
         NewMessage: {
             /**
@@ -12282,6 +12562,13 @@ export interface components {
             content: string;
             /** Media Type */
             media_type: string;
+        };
+        /** NewReading */
+        NewReading: {
+            /** At */
+            at?: string | null;
+            /** Value */
+            value: number | string;
         };
         /** NewRule */
         NewRule: {
@@ -13641,12 +13928,9 @@ export interface components {
          * Progress
          * @description Progress against the known work under an item: its leaves, the items with nothing under them, but dropped ones.
          *
-         *     Finite projects show done against total, and their estimates; ongoing ones show what was done lately. Work added
-         *     lately shows the backlog growing.
+         *     Finite projects show done against total, and their estimates; ongoing ones show what was done lately.
          */
         Progress: {
-            /** Added Last 7 Days */
-            added_last_7_days: number;
             /** Done */
             done: number;
             /** Done Last 30 Days */
@@ -13657,6 +13941,8 @@ export interface components {
             estimate_done_min: number;
             /** Estimate Total Min */
             estimate_total_min: number;
+            /** Grew Min */
+            grew_min: number;
             /** Open */
             open: number;
             /** Total */
@@ -13877,6 +14163,17 @@ export interface components {
             changes: components["schemas"]["Changes"];
             /** Label */
             label: string;
+        };
+        /** ReadingView */
+        ReadingView: {
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            source: components["schemas"]["jess__commands__goals__common__Source"];
+            /** Value */
+            value: number;
         };
         /** ReadingWait */
         ReadingWait: {
@@ -15617,11 +15914,6 @@ export interface components {
             revision_id?: string | null;
         };
         /**
-         * Source
-         * @enum {string}
-         */
-        Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail" | "file" | "meeting";
-        /**
          * SourceKind
          * @enum {string}
          */
@@ -16569,6 +16861,24 @@ export interface components {
             name: string;
         };
         /**
+         * UsualDay
+         * @description With its meetings and breaks, as the daily limit counts them. It starts at that limit, and is never over it.
+         */
+        UsualDay: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            /** Modes */
+            modes: components["schemas"]["UsualMode"][];
+            /** Planned Minutes */
+            planned_minutes: number;
+            /** Weekdays */
+            weekdays: components["schemas"]["UsualWeekday"][];
+            /** Windows */
+            windows: components["schemas"]["UsualWindow"][];
+        };
+        /**
          * UsualHours
          * @description In your time zone, the same hours on each of these days (0 is Monday). An end at 00:00 is the day's end.
          */
@@ -16585,6 +16895,35 @@ export interface components {
              * Format: time
              */
             starts: string;
+        };
+        /** UsualMode */
+        UsualMode: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            mode: components["schemas"]["Mode"];
+        };
+        /** UsualWeekday */
+        UsualWeekday: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            /** Weekday */
+            weekday: number;
+        };
+        /** UsualWindow */
+        UsualWindow: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Window Id
+             * Format: uuid
+             */
+            window_id: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -17633,15 +17972,35 @@ export interface components {
          */
         jess__commands__captures__views__Outcome: "added" | "matched" | "asked" | "proposed" | "skipped" | "nothing" | "unsorted" | "remembered" | "offered";
         /**
+         * Source
+         * @enum {string}
+         */
+        jess__commands__captures__views__Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail" | "file" | "meeting";
+        /**
          * Level
          * @enum {string}
          */
         jess__commands__costs__limits__Level: "ok" | "near" | "reached";
         /**
+         * Source
+         * @enum {string}
+         */
+        jess__commands__goals__common__Source: "you" | "script";
+        /**
+         * Going
+         * @enum {string}
+         */
+        jess__commands__goals__standing__Going: "on_track" | "behind" | "reached" | "unknown";
+        /**
          * Outcome
          * @enum {string}
          */
         jess__commands__importing__becoming__Outcome: "proposed" | "skipped" | "left_out";
+        /**
+         * Going
+         * @enum {string}
+         */
+        jess__commands__imports__views__Going: "grouping" | "parts" | "paused" | "stopped" | "done";
         /**
          * Role
          * @enum {string}
@@ -21950,6 +22309,214 @@ export interface operations {
                 content: {
                     "text/event-stream": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_goals_api_goals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalView"][];
+                };
+            };
+        };
+    };
+    get_goal_api_goals__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalDetail"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_measure_api_goals__item_id__measure_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMeasure"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_measure_api_goals__item_id__measure_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_reading_api_goals__item_id__readings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewReading"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -29182,6 +29749,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_learned_api_plan_learned_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedPace"];
                 };
             };
         };

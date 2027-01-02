@@ -59,6 +59,7 @@ class Checked:
 
     status: str
     message: str
+    made: bool = True  # False: the check couldn't be made, a failure all the same
 
 
 @dataclass(frozen=True)

@@ -37,6 +37,9 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `new_tasks` | the tasks planning hasn't looked at since they were added (§3.6) |
 | `seen_conflicts` | the blocks something else is on that were dealt with or asked about, so each is once (§3.6) |
 | `passed_times` | the times a task had that passed without it being done, and whether an event was there, so each is dealt with once and put off can be counted (§3.6, §3.13) |
+| `block_changes` | each planned time you changed: moved, longer, shorter or split, and its minutes before and after (§3.8) |
+| `finished_tasks`, `day_times` | what happened to each task by the time it was done, beside its estimate as said; where each past day's time went (§3.8, §3.9) |
+| `learned_ratios`, `learned_capacities` | how long things take against what was said, and how much gets done in a day, with how much each rests on (§3.8, §3.9) |
 | `slow_burn` | how often an item was brought up and passed over, and whether you want it left alone (§3.13) |
 | `plan_exceptions`, `avoided_times` | your yes to one rule not holding for one task, until a time; where a task had a block you deleted in Google (§3.6) |
 | `kept_days` | the days you keep to your daily limit, whatever is urgent (§3.6) |
