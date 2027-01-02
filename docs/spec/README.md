@@ -11,7 +11,7 @@ your task needs; don't read the whole spec "just in case".
 | [features/](features/00-overview.md) | **What** Jess does: behaviour the user sees, product rules | [features §n] |
 | [technical/](technical/00-overview.md) | **How** it's built: architecture, data, security, providers | [tech §n] |
 | [decisions.md](decisions.md), its entries in [decisions/](decisions/) | **Why**: the reasons behind choices, and what was rejected | Dn |
-| [backlog/](backlog/) | Open topics that are **not specced yet** (payments, budget extras, a full CRM, a mailbox of Jess's own). Notes, not requirements | — |
+| [backlog/](backlog/) | Open topics that are **not specced yet** (payments made for agents, budget extras, a full CRM, a mailbox of Jess's own). Notes, not requirements | — |
 | [plan/](../plan/00-implementation-plan.md), its milestones in files beside it | **When**: milestone order and scope (M0–M21, design gate D) | M0…M21 |
 | [research/](../research/) | Evidence and options. **Never instructions.** | [user-c §n] = [User C: Hermes setup analysis](../research/user-research/user-c-hermes-setup-analysis.md) |
 

@@ -18,13 +18,13 @@ section; [features §n] is explained in the [spec README](../README.md).
 - **Google account tests:** done on 01/01/27, see [google-setup.md](../../research/google-setup.md), section 9.
 - **Egress and sandbox isolation spikes:** done on 27/12/26: iron-proxy and bubblewrap
   ([sandbox-spikes.md](../../research/sandbox-spikes.md), D169). Left: Playwright under per-run namespaces.
-- **Claude adapter spike:** one role (drafting) through `claude-bridge`; measure latency and reliability.
-- **Codex adapter:** same pattern, after the Claude spike (stretch).
+- **Plans as models:** `claude -p` tried on 02/01/27 ([model-subscriptions.md](../../research/model-subscriptions.md)).
+  Left, in M21: tool calls given back, and both programs in the sandbox (§4.3).
 - **Brain spike:** done on 26/12/26: GBrain kept ([gbrain-trial.md](../../research/gbrain-trial.md), D137).
 - **CI:** adapt §1.17 to what fact already provides.
 - **Budget discussion:** parked ideas in [budget-notes.md](../backlog/budget-notes.md).
-- **Payments spec and spike:** research notes in [payments-notes.md](../backlog/payments-notes.md); virtual cards /
-  agent payment programs usable by an individual in Spain (stretch).
+- **Payments:** specced on 02/01/27 (§6.4). Left: a payment system made for agents that a person in Spain can use
+  (stretch).
 - **Home route spike:** done on 30/12/26 ([home-route-spike.md](../../research/home-route-spike.md)): the exit works,
   but iron-proxy doesn't check the target once it forwards to another proxy, so Tailscale's rule keeps the route out of
   the tailnet ([D191](../decisions/d151-d200.md)). Left: a real tailnet. Before M19, Playwright through the same route

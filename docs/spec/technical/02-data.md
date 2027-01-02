@@ -110,9 +110,9 @@ none; last contact is the latest row at their known addresses. Prose stays in th
 - `cost_entries`: **reserve then settle** (a worst-case cost reserved before each call, the real cost settled after).
   Tagged with space, project, item, routine, run and model. `allowances`: global cap plus optional allowances per space,
   project or routine.
-- `purchase_mandates`, `purchases`, `purchase_budgets`, `purchase_budget_links`: purchases as exact records with
-  merchant, amount, receipt and the budgets they count against [features §21]. Payments are not fully specced yet
-  [features §19]; notes in [payments-notes.md](../backlog/payments-notes.md).
+- `purchase_orders` (what you approve, §6.4), `purchases`, `purchase_budgets`, `purchase_budget_links`: purchases as
+  exact records with merchant, amount, the shop's confirmation and the budgets they count against [features §19, §21].
+  Amounts are in minor units with their currency.
 
 ### 2.6 Working agreement and spaces
 - `users`, `spaces` (name, accounts attached; its windows are a rule, §3.6).
@@ -172,7 +172,7 @@ as they are (R2 encrypts stored data at rest on its side). The vault is the exce
 |---|---|---|
 | Purpose | Fast "roll back to an earlier time" | Survive losing the VPS |
 | Database | wal-g saves each file of changes as Postgres closes it (cheap, no network): when it is full, just before each off-site copy, and 65 minutes after the last one at most. Plus a nightly full backup | The local backup folder is copied up **hourly** (setting: 15 min to daily) |
-| Vault, data repo, source store | Nightly snapshot / git bundle; source files never change, so new ones are simply copied | Included in the copy |
+| Vault, data repo, source store | Nightly snapshot / git bundle, with the repository's LFS objects beside it (§4.9); source files never change, so new ones are simply copied | Included in the copy |
 | Kept | Every full backup of the last 7 days, the last 7 nightly ones at least, and the changes between them, pruned automatically (wal-g's built-in retention) | Everything; **never deleted automatically** |
 | Worst-case data loss | None while Postgres still runs (its last changes are saved first); up to about an hour if `db/` alone is lost, by a damaged disk or a mistake | Up to the copy interval (default 1 hour) |
 

@@ -5,20 +5,17 @@ sections to files and explains the other citations.
 
 ## 19. Purchases
 
-**Not fully specced yet;** payments will be specced later. Research notes collected for that work (how nod binds a
-payment approval to the whole checkout, total checks before paying, never storing the security code, never retrying an
-interrupted payment, test cases) are in [payments-notes.md](../backlog/payments-notes.md).
-
-- Configurable per working agreement: Jess prepares the cart and you pay; Jess buys after approval; Jess buys alone
-  under a limit with a dedicated low-limit card.
-- Jess must be able to complete a purchase end to end when allowed.
-- **Wallet connector, agent-friendly from the start.** Payment is a connector type with one flow: Jess proposes a
-  purchase mandate (item, merchant, max amount), you approve it on a code-built card, then the wallet pays within
-  exactly that mandate. Providers plug in behind it: (1) manual (you pay; v1), (2) a virtual-card issuer with an API
-  (single-use or per-merchant cards with limits), (3) card-network agent payment programs and protocols (Mastercard
-  Agent Pay, Visa Intelligent Commerce, Google's AP2) as they become available to individual agents. Bank 2FA / 3-D
-  Secure stays as your final check unless a provider supports pre-approved agent mandates. Card numbers never reach the
-  AI.
+- **You choose how Jess buys,** in Settings: **You pay** (the default), where Jess fills the cart and you finish; or
+  **Jess pays**, after you approve. It never buys alone (D215).
+- **You approve the real order.** Jess goes as far as the order summary, then shows a card with the shop, the items,
+  delivery and the total. **Buy it** asks for your passkey, which approves exactly that. If anything changed when it
+  pays, or the total is higher, it pays nothing and asks again.
+- **How it pays** (D216): with a payment system made for agents when the shop takes one and you connected it, otherwise
+  with the card you saved. You type the card's security code each time you approve; Jess doesn't keep it. Your bank may
+  ask you to confirm, and Jess waits for you.
+- **The AI never sees** your card or your passwords.
+- **If a payment is interrupted,** Jess doesn't try again. It says what to check.
+- **Every purchase is kept:** what, where, how much, when, what you approved and the order number.
 
 ## 21. Budget
 
@@ -44,10 +41,19 @@ stop that keeps the partial result) are parked in [budget-notes.md](../backlog/b
 - Several budgets can apply to one purchase; the strictest wins.
 - The payment method's own limits (e.g. a virtual card's monthly cap) are known to Jess but enforced by the bank, which
   remains the real enforcement.
-- Jess tracks spend against budgets from receipts and card transactions.
-- **Purchases are system records, not memory:** each purchase is stored with its mandate, merchant, amount, date, the
-  budgets it counts against and its receipt, so budgets and history are exact and queryable.
+- They count what Jess bought, and nothing you bought yourself (D219). The card to approve shows what is left in each
+  budget, and warns when the order goes over one.
+- **Purchases are system records, not memory:** each purchase is stored with the order you approved, merchant, amount,
+  date, the budgets it counts against and the shop's confirmation, so budgets and history are exact and queryable.
 
 **Model choice:** the model is chosen per kind of job (classification, triage, planning, research…) and for interactive
-chats, with a switch available mid-chat. Visible and adjustable; picked at onboarding from the provider's current models
-(a main one and a cheap one, D100), never hard-coded.
+chats, with a switch available mid-chat. Visible and adjustable; picked at onboarding from the current models of what
+you connected (a main one and a cheap one, D100), never hard-coded.
+
+**Where models come from** (D212): OpenRouter, OpenAI or Anthropic with a key, your ChatGPT plan, your Claude plan. Mix
+them as you like: none is required. For each pick you can add what to use next, in order. When the first is at its limit
+or down, Jess goes on with the next, and comes back when it can. It says so in the run, without interrupting you. With
+nothing left, a chat says when it will be back and background work waits.
+
+**Your plans stay yours** (D214): Jess stops using a plan when 10% of its five-hour limit is left, or 5% of its weekly
+or monthly one. You can change both. Settings shows how full each one is and when it resets.
