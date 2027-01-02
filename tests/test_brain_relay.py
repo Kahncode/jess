@@ -40,7 +40,9 @@ async def brain(settings: JessSettings, desk: ModelDesk, tmp_path: Path) -> Asyn
 
 async def _pick(desk: ModelDesk, model: str | None) -> None:
     async with desk.database.transaction(user_id=desk.user) as session:
-        await execute(session, SetRoleModel(role=Role.EMBEDDINGS, model=model and picked(model)), actor=Actor.YOU)
+        await execute(
+            session, SetRoleModel(role=Role.EMBEDDINGS, model=picked(model) if model else None), actor=Actor.YOU
+        )
 
 
 async def test_a_call_goes_with_the_key_keeps_nothing_and_is_in_the_ledger(brain: AsyncClient, desk: ModelDesk) -> None:

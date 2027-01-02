@@ -286,8 +286,7 @@ async def test_a_look_that_failed_is_tried_again_later(desk: ChatDesk) -> None:
     await looked(desk)
     assert await found(desk, "SELECT tries, again_at > now() FROM work_looks") == [(1, True)]
     async with desk.work.transaction() as session:
-        await session.execute(text("UPDATE work_looks SET again_at = now()"))
-    await desk.models.wake()
+        await session.execute(text("WITH woken AS (DELETE FROM model_rests) UPDATE work_looks SET again_at = now()"))
     desk.outside.answers = [offers()]
     await looked(desk)
     assert len(await offered(desk)) == 1

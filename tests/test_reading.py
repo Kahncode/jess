@@ -42,7 +42,9 @@ async def _pick(desk: ModelDesk, model: str | None = SAYER) -> None:
     async with desk.database.transaction(user_id=desk.user) as session:
         voice = "tom" if model else None
         await execute(
-            session, SetRoleModel(role=Role.TEXT_TO_SPEECH, model=model and picked(model), voice=voice), actor=Actor.YOU
+            session,
+            SetRoleModel(role=Role.TEXT_TO_SPEECH, model=picked(model) if model else None, voice=voice),
+            actor=Actor.YOU,
         )
 
 
