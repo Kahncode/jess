@@ -113,7 +113,7 @@ class Builder:
                 before = there.total() * limit.scale
                 after = before + steps * limit.scale
             more = limit.over(after) - limit.over(before)
-            if more and limit.cost is None:
+            if more and (limit.cost is None or block.unit in limit.ordinary):
                 raise _RuledOut
             cost += more * (limit.cost or 0)
         return cost

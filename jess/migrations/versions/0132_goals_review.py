@@ -1,8 +1,8 @@
 """
 The goals review beside the weekly one: both in `reviews`, the goals each went through, and how long each keeps
 
-Revision ID: 0131
-Revises: 0130
+Revision ID: 0132
+Revises: 0131
 Create Date: 2027-01-02
 """
 
@@ -20,8 +20,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0131"
-down_revision: str | None = "0130"
+revision: str = "0132"
+down_revision: str | None = "0131"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -49,6 +49,8 @@ class PlanRunView(BaseModel):
     keeps: UUID | None
     # The week it was asked for, by its first day, as the weekly review does. None: the weeks your settings say
     week: date | None
+    # The day it was asked to keep to your limit
+    keep_day: date | None
     # What it wrote, for its one undo; None when nothing changed
     change_set_id: UUID | None
     result: PlanResult | None

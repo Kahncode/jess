@@ -52,6 +52,7 @@ export const planRun = (more: Partial<Schemas["PlanRunView"]> = {}): Schemas["Pl
   refusal: null,
   undone: false,
   week: "2026-12-21",
+  keep_day: null,
   result: null,
   ...more,
 });

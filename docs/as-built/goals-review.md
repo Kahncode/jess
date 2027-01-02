@@ -1,6 +1,6 @@
 # The goals review
 
-Every three months, you look at your goals for the year and set the next quarter's objectives ([features §10](../spec/features/05-routines-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D208; `jess/commands/reviews/goals/`, `jess/api/goals_reviews.py`, `jess/tools/goals_reviews.py`; migration 0131). It is a review like [the weekly one](weekly-review.md), in the same table (`reviews`, by `kind`): its card, its time in the calendar, where you stopped, its questions, done and skip are the same code. In the API and in a chat.
+Every three months, you look at your goals for the year and set the next quarter's objectives ([features §10](../spec/features/05-routines-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D208; `jess/commands/reviews/goals/`, `jess/api/goals_reviews.py`, `jess/tools/goals_reviews.py`; migration 0132). It is a review like [the weekly one](weekly-review.md), in the same table (`reviews`, by `kind`): its card, its time in the calendar, where you stopped, its questions, done and skip are the same code. In the API and in a chat.
 
 ## Which goals
 
