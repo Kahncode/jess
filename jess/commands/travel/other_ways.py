@@ -39,7 +39,8 @@ async def read_ways(
     found = await find_trip(session, trip_id, now)
     rules = await read_travel_rules(session)
     drives = TravelMode.DRIVING in (found.row.mode, rules.city_mode, rules.away_mode)
-    ways = ways_of(session, client, known, found.home, now).on(found.stop.stay)
+    ways = ways_of(session, client, known, found.home, now)
+    ways = ways.on((await ways.based(found.stop)).stay)
     trip = await _trip(ways, found)
     modes = (TravelMode.DRIVING, *_MODES) if drives else _MODES
     return [await _way(ways, found, trip, mode, now) for mode in modes]

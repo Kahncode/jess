@@ -5,14 +5,16 @@ On a trip, public transport and walking: your bike is at home, unless you said t
 by is the trip's too, from home: a bike left at the airport isn't there when you come back elsewhere, or at night.
 """
 
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.settings import read_settings
+from jess.commands.zones import home_zone
 from jess.db.trip_models import Trip, TripEvent
 
 
@@ -24,6 +26,8 @@ class Stay:
     bike: bool
     # You are at home still, and leave from there
     at_home: bool = False
+    # The day you leave or come back: you may be at home still, or again. The nearer to where you go tells (`Ways.based`)
+    or_home: bool = False
 
 
 @dataclass(frozen=True)
@@ -31,6 +35,11 @@ class OnTrip:
     starts_at: datetime
     ends_at: datetime | None
     stay: Stay
+
+    def leaves_or_returns(self, moment: datetime, home: ZoneInfo) -> bool:
+        """Whether it is on its first or last day, at home. Whole days end at the midnight after the last."""
+        ends = () if self.ends_at is None else (self.ends_at - timedelta(microseconds=1),)
+        return moment.astimezone(home).date() in {each.astimezone(home).date() for each in (self.starts_at, *ends)}
 
 
 @dataclass(frozen=True)
@@ -47,6 +56,8 @@ class Stays:
     trips: tuple[OnTrip, ...]
     # By the event's row: the ways there and back, and None for where you stay
     events: dict[UUID, Leg | None]
+    # Home's time zone. None: there is no trip
+    zone: ZoneInfo | None = None
 
     @classmethod
     async def read(cls, session: AsyncSession) -> Stays:
@@ -63,7 +74,8 @@ class Stays:
             leaves = stay if event.part == "returns" else Stay(home, stay.bike, at_home=True)
             events[event.event_id] = Leg(None if (event.trip_id, event.part) in seen else leaves)
             seen.add((event.trip_id, event.part))
-        return cls(tuple(OnTrip(row.starts_at, row.ends_at, of[row.id]) for row in rows), events)
+        trips = tuple(OnTrip(row.starts_at, row.ends_at, of[row.id]) for row in rows)
+        return cls(trips, events, await home_zone(session) if trips else None)
 
     def during(self, starts_at: datetime, ends_at: datetime) -> tuple[OnTrip, ...]:
         return tuple(
@@ -77,4 +89,6 @@ class Stays:
         on = [
             each for each in self.trips if each.starts_at <= moment and (each.ends_at is None or moment < each.ends_at)
         ]
-        return on[-1].stay if on else None
+        if not on or self.zone is None:
+            return None
+        return replace(on[-1].stay, or_home=on[-1].leaves_or_returns(moment, self.zone))

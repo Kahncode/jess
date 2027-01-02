@@ -31,9 +31,9 @@ from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.runs.cards import as_markdown
 from jess.commands.series import clock
 from jess.commands.trips.cards import in_title
-from jess.commands.trips.commands import TripView, example_trip, get_trip
+from jess.commands.trips.commands import TripView, example_trip, get_trip, list_trips
 from jess.commands.zones import zone_or_utc
-from jess.db.models import Decision, Item, Space
+from jess.db.models import Decision, Item, PlannedBlock, Space
 from jess.db.trip_models import Trip, TripItem
 from jess.db.user import require_user
 
@@ -110,6 +110,18 @@ async def _keep_off(session: AsyncSession, trip: TripView, item_ids: Collection[
     due = select(Item.id).where(Item.id.in_(item_ids), Item.due <= last).order_by(Item.id)
     for item_id in (await session.execute(due)).scalars():
         await note_new(session, item_id)
+
+
+async def _follow_dates(session: AsyncSession) -> None:
+    """A trip that got longer, or moved, or is back by an undo: what waits for home is planned in none of its days."""
+    block = PlannedBlock
+    for trip in await list_trips(session):
+        ends_at = trip.ends_at or _FAR
+        if ends_at <= clock.now() or not (waiting := [each.id for each in await _waiting(session, trip.id)]):
+            continue
+        there = block.starts_at > clock.now(), block.ends_at > trip.starts_at, block.starts_at < ends_at
+        planned = select(block.item_id).where(block.item_id.in_(waiting), *there, ~block.pinned)
+        await _keep_off(session, trip, set((await session.execute(planned)).scalars()))
 
 
 class _About(BaseModel):
@@ -237,4 +249,5 @@ async def _close_over(session: AsyncSession) -> None:
         await session.execute(update(Decision).where(Decision.id == card.id).values(material=""))
 
 
+follow_tables({"trips", "trip_items"}, _follow_dates)
 follow_tables({"trips", "trip_items"}, _close_over)

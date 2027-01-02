@@ -117,7 +117,8 @@ open tasks (`placing.py`), but for those under the trip's project:
 
 - **It holds at once** (`trips.hold`): the task's times during the trip are freed, but for one you pinned. The next plan
   gives it a time after the trip, or before it. One due during the trip is looked at anew right away, as a new task is:
-  it goes before the trip, or its card says it doesn't fit.
+  it goes before the trip, or its card says it doesn't fit. So it is for all that waits when the trip's dates change,
+  by you, by your calendar or by an undo.
 - **One card for a trip** (`trips.waits`) lists them, up to 100. A yes can leave out any of them (`left_out`), which are
   then planned on the trip, and a no leaves out all (`trips.answer_waits`). What you said is never judged again, nor is
   a task whose hold you undid in Activity. When more wait later, the card is about those alone. It is asked anew when
@@ -130,6 +131,8 @@ open tasks (`placing.py`), but for those under the trip's project:
 - **From where you stay:** during the trip, the base address is where each day starts and ends, for the
   [travel blocks](travel.md#travel-blocks) and the plan (`jess/commands/travel/stays.py`). Without one, the way isn't
   known, and says so (`no_base`).
+- **The first and the last day,** an appointment or a planned task nearer to home than to where you stay has its way
+  from home, by your usual ways (`Ways.based`). Without a base address, that is what is in your city.
 - **On foot** up to the distance you walk, else **by public transport**, then a taxi when nothing else does
   (`on_a_trip`). By bike only when you said there is one. A trip by another mode you ask for stays so.
 - **A flight or a train of the trip** has its way there, from home or from where you stay, without your bike, and none
@@ -147,5 +150,6 @@ Its screens: leaving out one task of the card `trips.waits` is in the API alone.
 `tests/test_zones.py` (each day once and in order, over trips both ways and clock changes, as a property),
 `tests/test_trips.py` (what moves and what stays, undo, nothing twice, the database's clock, the device),
 `tests/test_trips_found.py` (what is a trip, one card, a flight that moves, a trip that is off),
-`tests/test_trips_plan.py` (what a trip changes in the plan), `tests/test_trips_security.py` (an invitation that names a
-far place, your tasks read before a trip), and a bank's hours on a trip in `tests/test_can_happen.py`.
+`tests/test_trips_plan.py` (what a trip changes in the plan), `tests/test_trips_travel.py` (getting around there),
+`tests/test_trips_security.py` (an invitation that names a far place, your tasks read before a trip), and a bank's hours
+on a trip in `tests/test_can_happen.py`.

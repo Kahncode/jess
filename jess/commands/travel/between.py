@@ -15,7 +15,6 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from jess.commands.travel.rules import TravelMode, TravelRules
-from jess.commands.travel.stays import Stay
 from jess.commands.travel.stops import Anchor, Stop
 
 
@@ -52,12 +51,10 @@ class Between:
 
 
 def betweens_of(stops: Iterable[Stop], zone: ZoneInfo) -> list[Between]:
-    """In order. A day is the one it begins on, where you are. The day you leave has two: from home, and from there."""
-    days: dict[tuple[date, Stay | None], list[Stop]] = defaultdict(list)
-    # What you leave by is from home, as what comes before it that day: only the ways around differ
+    """In order. A day is the one it begins on, where you are."""
+    days: dict[date, list[Stop]] = defaultdict(list)
     for stop in sorted(stops, key=lambda each: (each.starts_at, each.ends_at, str(each.anchor))):
-        base = None if stop.stay is None or stop.stay.at_home else stop.stay
-        days[stop.starts_at.astimezone(zone).date(), base].append(stop)
+        days[stop.starts_at.astimezone(zone).date()].append(stop)
     found = []
     for day in days.values():
         last: Stop | None = None

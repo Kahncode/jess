@@ -14,7 +14,7 @@ from jess.commands.places.lookup import locate_home
 from jess.commands.places.maps_key import places_with_key
 from jess.commands.travel.between import Between, Key, Way
 from jess.commands.travel.choosing import Choice, ModeReason, choose_mode, kilometers
-from jess.commands.travel.rules import TravelMode
+from jess.commands.travel.rules import TravelMode, read_travel_rules
 from jess.commands.travel.stays import Stay
 from jess.commands.travel.stops import PlaceOf, Stop
 from jess.commands.travel.times import PASSING, Travel, Trip, Unknown, WhyUnknown, travel_time
@@ -82,6 +82,26 @@ class Ways:
         no_key = await places_with_key(travel.session, travel.client) is None
         return Unknown(WhyUnknown.NO_KEY if no_key else WhyUnknown.HOME_NOT_FOUND)
 
+    async def based(self, stop: Stop) -> Stop:
+        """With where you are that day, when you leave or come back: at home for what is nearer to it than your stay."""
+        if stop.stay is None or not stop.stay.or_home:
+            return stop
+        stay = replace(stop.stay, or_home=False)
+        if stop.goes_in is None:
+            return replace(stop, stay=stay)
+        on = self.on(stay)
+        home, base, there = await self.at_home(), await on.at_start(), await on.position(stop.place)
+        if isinstance(home, Unknown) or isinstance(there, Unknown):
+            return replace(stop, stay=stay)
+        if isinstance(base, Unknown):
+            # Nobody knows where you stay: what is in your city is from home
+            near = base.why not in PASSING and (
+                kilometers(home, there) <= (await read_travel_rules(self.travel.session)).city_radius_km
+            )
+        else:
+            near = kilometers(home, there) < kilometers(base, there)
+        return replace(stop, stay=None if near else stay)
+
     async def position(self, place: PlaceOf) -> Position | Unknown:
         if self.home is not None and place.is_same(PlaceOf(self.home)):
             return await self.at_home()
@@ -121,7 +141,7 @@ class Ways:
 
 async def work_out(ways: Ways, between: Between, asked: Mapping[Key, TravelMode]) -> dict[Key, Leg]:
     """A leg for each of its keys."""
-    before, after = between.before, between.after
+    before, after = [each and await ways.based(each) for each in (between.before, between.after)]
     if before is None or after is None:
         if after is None:
             return {} if before is None else {(before.anchor, Way.BACK): await _back(ways, before, asked)}
@@ -131,6 +151,9 @@ async def work_out(ways: Ways, between: Between, asked: Mapping[Key, TravelMode]
             leg = await _there(ways, None, after, asked)
         return {(after.anchor, Way.THERE): leg}
     back_key, there_key = between.keys
+    if _base(before) != _base(after):
+        # You left or came back in between, by what isn't in your calendar
+        return {back_key: await _back(ways, before, asked), there_key: await _there(ways, None, after, asked)}
     if after.starts_at - before.ends_at >= CLOSE and not before.place.is_same(after.place):
         back, there = await _back(ways, before, asked), await _there(ways, None, after, asked)
         if _home_between(before, back, after, there):
@@ -143,6 +166,11 @@ async def work_out(ways: Ways, between: Between, asked: Mapping[Key, TravelMode]
     there = await _there(ways, before, after, asked)
     onward = WhyUnknown.SAME_PLACE if there.why is WhyUnknown.SAME_PLACE else WhyUnknown.ONWARD
     return {back_key: replace(_leg(before.ends_at, before.place, None), why=onward), there_key: there}
+
+
+def _base(stop: Stop) -> Stay | None:
+    """Where the day is from. What you leave by is from home, as what comes before it: only the ways around differ."""
+    return None if stop.stay is None or stop.stay.at_home else stop.stay
 
 
 def _home_between(before: Stop, back: Leg, after: Stop, there: Leg) -> bool:
