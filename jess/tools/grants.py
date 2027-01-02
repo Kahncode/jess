@@ -31,6 +31,8 @@ _BY_TRIGGER = {
     # Nor this one: a run of the background
     "import": GivenTo.IMPORT,
     "import_app": GivenTo.IMPORT_APP,
+    # Nor this one: it starts once you said yes, and has nothing but that
+    "website": GivenTo.WEBSITE,
 }
 
 # A try of a part changes nothing (features §10): only what reads. Named one by one, so that a new tool isn't given, and

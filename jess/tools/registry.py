@@ -143,6 +143,7 @@ class GivenTo(StrEnum):
     IMPORT = "import"
     # One that reads an app you connected, by a script: only the tools of that script
     IMPORT_APP = "import_app"
+    WEBSITE = "website"  # it does what you approved on a website: the browser alone
 
 
 IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
@@ -151,7 +152,8 @@ RESEARCHERS = frozenset({GivenTo.RESEARCHER})
 FOR_AGENTS = frozenset({GivenTo.AGENT})
 IMPORTERS = frozenset({GivenTo.IMPORT})
 APP_IMPORTERS = frozenset({GivenTo.IMPORT_APP})
-EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS - IMPORTERS - APP_IMPORTERS
+ON_WEBSITES = frozenset({GivenTo.WEBSITE})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS - IMPORTERS - APP_IMPORTERS - ON_WEBSITES
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
 SUB_RUNS = RESEARCHERS | {GivenTo.SUB_RUN}

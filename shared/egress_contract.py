@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, model_validator
 
+from shared.effect_contract import Claim
 from shared.forward_contract import RunLease
 from shared.secrets_contract import Connection, Data, Host
 
@@ -43,6 +44,8 @@ class StartEgress(Data):
     jess_tools: bool
     hosts: list[Host] = Field(default_factory=list, max_length=100)
     keys: list[RunKey] = Field(default_factory=list, max_length=20)
+    # The effect it is opened for, as a browser's: `secrets` gives it for what you allowed alone, and once
+    effect: Claim | None = None
 
     @model_validator(mode="after")
     def _only_named_has_hosts(self) -> Self:
@@ -50,6 +53,13 @@ class StartEgress(Data):
             msg = "hosts go with `named` and nothing else, and keys with hosts"
             raise ValueError(msg)
         return self
+
+
+class WidenEgress(Data):
+    """More hosts for a run that has some and no key: what the pages of its site need."""
+
+    lease: RunLease
+    hosts: list[Host] = Field(min_length=1, max_length=100)
 
 
 class Egress(Data):

@@ -119,11 +119,6 @@ class SecretsClient(EgressCalls, HomeCalls, McpCalls, PushCalls):
     def in_run(self) -> bool:
         return self._lease is not None
 
-    @property
-    def acting(self) -> bool:
-        """It is one effect's (`for_effect`)."""
-        return self._effect is not None
-
     async def revoke_run(self, run: RevokeRun) -> None:
         """Have `secrets` refuse whatever this run still asks for with this token, or an older one."""
         await self._call("POST", "/runs/revoke", body=run.model_dump_json())

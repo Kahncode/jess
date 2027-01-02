@@ -7,6 +7,7 @@ one stays there until long after it expired.
 """
 
 import sqlite3
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
@@ -15,7 +16,7 @@ from jess_secrets.errors import EffectNotAllowedError
 from jess_secrets.store import transaction
 from shared.core.logging import get_logger
 from shared.effect_contract import Claim, Grant, TrustRule, TrustRules, goes_unseen
-from shared.forward_contract import ForwardRequest
+from shared.forward_contract import ForwardRequest, RunLease
 from shared.mcp_contract import McpRequest, McpUse
 
 _SCHEMA = (
@@ -27,6 +28,20 @@ _SCHEMA = (
     "CREATE TABLE IF NOT EXISTS trust_rules (user_id TEXT PRIMARY KEY, content TEXT NOT NULL)",
 )
 _KEPT = timedelta(days=1)
+# Of what goes through no account (`jess.commands.effects.actions.OWN`)
+_OWN = "jess"
+
+
+@dataclass(frozen=True)
+class Opening:
+    """A way out opened for an effect of no account: a browser's."""
+
+    user: UUID
+    run: RunLease
+    connection: str = _OWN
+
+
+type _Asks = ForwardRequest | McpRequest | McpUse | Opening
 
 
 class AllowedEffects:
@@ -50,7 +65,7 @@ class AllowedEffects:
                 (str(rules.user), rules.model_dump_json()),
             )
 
-    def take(self, request: ForwardRequest | McpRequest | McpUse, effect: Claim) -> None:
+    def take(self, request: _Asks, effect: Claim) -> None:
         """Raise `EffectNotAllowedError` unless something allows it. A grant it names is then used up."""
         with transaction(self._path) as db:
             _ready(db)
@@ -60,7 +75,7 @@ class AllowedEffects:
             raise EffectNotAllowedError
 
 
-def _use(db: sqlite3.Connection, request: ForwardRequest | McpRequest | McpUse, effect: Claim) -> bool:
+def _use(db: sqlite3.Connection, request: _Asks, effect: Claim) -> bool:
     query = "SELECT content FROM grants WHERE id = ? AND used_at IS NULL"
     if (found := db.execute(query, (str(effect.grant),)).fetchone()) is None:
         return False
@@ -87,7 +102,7 @@ def _use_one(db: sqlite3.Connection, grant: Grant, effect: Claim) -> bool:
     return db.execute("INSERT OR IGNORE INTO grant_uses VALUES (?, ?)", row).rowcount == 1
 
 
-def _unseen(db: sqlite3.Connection, request: ForwardRequest | McpRequest | McpUse, effect: Claim) -> bool:
+def _unseen(db: sqlite3.Connection, request: _Asks, effect: Claim) -> bool:
     if effect.answers_you and request.run is None:
         return False
     return goes_unseen(_rules(db, request.user), request.connection, effect)

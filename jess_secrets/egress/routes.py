@@ -15,7 +15,7 @@ from jess_secrets.callers import PROXY_PATH
 from jess_secrets.egress.leases import EgressRuns
 from jess_secrets.egress.reports import EgressReports
 from jess_secrets.errors import EgressNotAllowedError, InvalidValueError, RunRevokedError
-from shared.egress_contract import Egress, Reached, StartEgress
+from shared.egress_contract import Egress, Reached, StartEgress, WidenEgress
 from shared.forward_contract import RunLease
 
 _MAX_REPORT_BYTES = 8 * 1024 * 1024
@@ -30,6 +30,10 @@ def add_egress(app: FastAPI, runs: EgressRuns, reports: EgressReports) -> None:
     @app.post("/egress/renew", status_code=status.HTTP_204_NO_CONTENT)
     def renew(body: RunLease) -> None:
         runs.renew(body)
+
+    @app.post("/egress/widen", status_code=status.HTTP_204_NO_CONTENT)
+    def widen(body: WidenEgress) -> None:
+        runs.widen(body)
 
     @app.get("/egress/reached")
     def reached(after: Annotated[int, Query(ge=0)] = 0) -> list[Reached]:

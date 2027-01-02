@@ -56,6 +56,9 @@ _NEVER = frozenset(
         "web_open",
         "web_research",
         "web_search",
+        # What is done on a website is the model's to ask for, and the browser is one run's alone
+        "browser",
+        "website_do",
         # For a model that looks for a tool: a script names its own, for `services_use`
         "services_find",
         # Those of the interview, which runs no script

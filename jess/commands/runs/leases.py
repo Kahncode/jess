@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.runs.events import add_event
 from jess.commands.runs.of_agents import agent_of_run
+from jess.commands.runs.on_a_website import OnAWebsite
 from jess.commands.runs.on_the_web import OnTheWeb
 from jess.commands.runs.one_service import OneService
 from jess.commands.runs.policy import signature
@@ -136,6 +137,8 @@ class HeldRun:
     for_chat: bool = False
     # Of a researcher (`jess.agents.researcher`): what it was given and read. No other run opens a page
     web: OnTheWeb | None = None
+    # Of the one that does what you approved on a website (`jess.agents.website_doer`): no other has a browser
+    website: OnAWebsite | None = None
     # Of one that looks for something in one connected service (`jess.commands.after_meetings`): it gets no other's tools
     service: OneService | None = None
     # Of a run that goes on from your answer

@@ -52,7 +52,7 @@ jess-host = { workspace = true }
 
 [dependency-groups]
 # What programs of the sandbox use beside the standard library, in its image alone (jess_sandbox/Dockerfile): the search
-sandbox = ["ddgs>=9.16.1"]
+sandbox = ["ddgs>=9.16.1", "playwright>=1.66.1"]
 dev = [
     "actionlint-py>=1.7.12.25",
     "hypothesis>=6.177.3",

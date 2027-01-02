@@ -138,6 +138,8 @@ class Work:
     fence: Fence | None = None
     # The run is of a chat of an agent of yours: each transaction shows what is in its key's spaces alone
     of_agent: OfAgent | None = None
+    # The job itself, which Stop cancels for a run it opens (`jess.commands.runs.stopping`)
+    job_id: int | None = None
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[AsyncSession]:
@@ -168,7 +170,8 @@ def long_job[**P](
             user_id = kwargs.pop(USER_ARGUMENT, None)
             database: Database = context.additional_context[DATABASE_CONTEXT_KEY]
             with _stopped_quietly(name):
-                await function(Work(database, UUID(str(user_id)) if user_id else None), *args, **kwargs)
+                work = Work(database, UUID(str(user_id)) if user_id else None, job_id=context.job.id)
+                await function(work, *args, **kwargs)
 
         run.__doc__ = function.__doc__
         return job_app.task(name=name, queue=queue, priority=priority, pass_context=True)(run)

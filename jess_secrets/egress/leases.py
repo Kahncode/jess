@@ -12,10 +12,12 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from jess_secrets.effects import AllowedEffects, Opening
 from jess_secrets.egress.policies import GivenKey, OpenedKey, config_for
 from jess_secrets.egress.tokens import RunTokens
 from jess_secrets.errors import (
     DamagedSecretError,
+    EffectNotAllowedError,
     EgressNotAllowedError,
     RunRevokedError,
     SecretNotFoundError,
@@ -25,7 +27,7 @@ from jess_secrets.google import allowlist, maps
 from jess_secrets.runs import RevokedRuns
 from jess_secrets.store import transaction
 from jess_secrets.vault import Vault
-from shared.egress_contract import Egress, Reach, RunKey, StartEgress
+from shared.egress_contract import Egress, Reach, RunKey, StartEgress, WidenEgress
 from shared.forward_contract import RunLease
 from shared.models_contract import MODELS_CONNECTION
 from shared.secrets_contract import Kind
@@ -40,6 +42,8 @@ _SCHEMA = """CREATE TABLE IF NOT EXISTS egress_runs (
 )"""
 # As long as a report of what it reached may still come
 _KEPT = timedelta(days=1)
+# As `StartEgress` allows
+_MOST_HOSTS = 100
 # What Jess itself uses is never a run's: it goes through Jess's tools (D166)
 _FOR_RUNS = frozenset({Kind.API_KEY, Kind.BOT_TOKEN})
 
@@ -60,6 +64,7 @@ class EgressRuns:
         self._vault = vault
         self._tokens = tokens
         self._revoked = RevokedRuns(vault.path)
+        self._effects = AllowedEffects(vault.path)
 
     def start(self, asked: StartEgress) -> Egress:
         """Give the run its way out, once: the same lease again is given anew, which voids what it had."""
@@ -69,6 +74,11 @@ class EgressRuns:
         keys = [self._given(asked.user, key) for key in asked.keys]
         policy = Policy(reach=asked.reach, hosts=asked.hosts, keys=keys)
         self._config(asked.user, policy)  # raises for a key that can't go to its hosts
+        if asked.effect is not None:
+            # Last, as it uses the yes up: a second browser is never opened for it
+            if asked.effect.grant is None:
+                raise EffectNotAllowedError
+            self._effects.take(Opening(asked.user, asked.lease), asked.effect)
         lease, token = asked.lease, self._tokens.sign(asked.lease)
         now = datetime.now(UTC)
         with transaction(self._vault.path) as db:
@@ -98,6 +108,22 @@ class EgressRuns:
             renewed = _ready(db).execute(f"UPDATE egress_runs SET expires_at = ? WHERE {current}", values)  # noqa: S608
             if renewed.rowcount == 0:
                 raise RunRevokedError
+
+    def widen(self, asked: WidenEgress) -> None:
+        """More of the same, for a run that goes on. Never for one with a key, which goes to its own hosts alone."""
+        self._revoked.check(asked.lease)
+        current = "run = ? AND fence = ? AND expires_at > ?"
+        values = (str(asked.lease.run), asked.lease.token, _text(datetime.now(UTC)))
+        with transaction(self._vault.path) as db:
+            found = _ready(db).execute(f"SELECT policy FROM egress_runs WHERE {current}", values).fetchone()  # noqa: S608
+            if found is None:
+                raise RunRevokedError
+            policy = Policy.model_validate_json(found[0])
+            hosts = list(dict.fromkeys([*policy.hosts, *asked.hosts]))
+            if policy.reach is not Reach.NAMED or policy.keys or len(hosts) > _MOST_HOSTS:
+                raise EgressNotAllowedError
+            widened = policy.model_copy(update={"hosts": hosts}).model_dump_json()
+            db.execute("UPDATE egress_runs SET policy = ? WHERE run = ?", (widened, str(asked.lease.run)))
 
     def config(self, token: str) -> dict[str, object]:
         """What the proxy lets this token do now. An error for one that may do nothing any more."""
