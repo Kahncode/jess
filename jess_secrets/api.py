@@ -59,6 +59,7 @@ from jess_secrets.home_exit import HomeExitDesk, add_home_exit
 from jess_secrets.mcp.routes import add_mcp
 from jess_secrets.mcp.sign_ins import McpSignIns, NewApp
 from jess_secrets.off_site import OffSite
+from jess_secrets.public_models import add_public_models
 from jess_secrets.push.sending import Pushes, add_push
 from jess_secrets.refusals import add_refusals
 from jess_secrets.settings import GoogleSettings, OpenRouterSettings, PushSettings
@@ -149,6 +150,7 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     add_approvals(app, vault)
     add_broker(app, Broker(vault, client, tokens))
     add_domains(app, Domains(client))
+    add_public_models(app, client)
     add_push(app, Pushes(vault, client))
     runs = EgressRuns(vault, RunTokens(proxy.signing_key if proxy else None))
     add_egress(app, runs, EgressReports(vault, runs))

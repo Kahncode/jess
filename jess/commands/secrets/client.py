@@ -16,12 +16,12 @@ from jess.commands.secrets.calling import Sent
 from jess.commands.secrets.egress import EgressCalls
 from jess.commands.secrets.home import HomeCalls
 from jess.commands.secrets.mcp import McpCalls
+from jess.commands.secrets.public import PublicCalls
 from jess.commands.secrets.push import PushCalls
 from jess.commands.secrets.streaming import OpenedStream
 from jess.settings import SecretsSettings
 from shared.approval_contract import Approve
 from shared.calendar_contract import UseCalendar
-from shared.domain_contract import LOOKUP_SECONDS, AskDomain, DomainFacts
 from shared.drive_contract import KeepDrive
 from shared.effect_contract import Claim, Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun, RunLease
@@ -71,7 +71,7 @@ _HEARTBEAT: TypeAdapter[HeartbeatView | None] = TypeAdapter(HeartbeatView | None
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
-class SecretsClient(EgressCalls, HomeCalls, McpCalls, PushCalls):
+class SecretsClient(EgressCalls, HomeCalls, McpCalls, PublicCalls, PushCalls):
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
         super().__init__(settings, transport)
@@ -184,13 +184,6 @@ class SecretsClient(EgressCalls, HomeCalls, McpCalls, PushCalls):
         if self._effect is not None and request.method not in _READS:
             says["effect"] = self._effect
         return request.model_copy(update=says)
-
-    async def domain(self, domain: str) -> DomainFacts:
-        """What is publicly known of a domain. Never pass an address: a domain is all that may leave."""
-        asked = AskDomain(domain=domain).model_dump_json()
-        return DomainFacts.model_validate_json(
-            await self._call("POST", "/domains", body=asked, wait=LOOKUP_SECONDS + 1)
-        )
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """Pass your yes on: this calendar is the Jess calendar. AddressNotAllowedError: it can't be."""

@@ -48,7 +48,7 @@ export function sideBySide(format: Formatter, { yours, other }: Models): SideByS
   const words = (million: number) => perWords(format, million);
   const row = (
     name: string,
-    key: Exclude<keyof typeof yours, "model" | "name">,
+    key: Exclude<keyof typeof yours, "place" | "model" | "name">,
     write: (value: number) => string,
     ofOther = write,
   ): SideBySide["rows"] => {

@@ -1,24 +1,27 @@
 """
-The provider's models and their prices (tech §4.3, §4.7), read through the broker: at the key's test, then every day (`daily`).
+The models of each place and their prices (tech §4.3, §4.7), read through `secrets`: at a key's test, then every day (`daily`).
 
 Only a model whose price is known can be picked or called, as each call is paid for before it is sent. One whose
-price depends on what answers, as OpenRouter's own router's does, is left out. So is what doesn't write text: the models that
-transcribe, those that find by meaning and those that read aloud are read with them, and kept apart
+price depends on what answers, as OpenRouter's own router's does, is left out. OpenAI and Anthropic give no prices:
+theirs are those of the same models in OpenRouter's public list (`jess.ai.places`). What doesn't write text is left out
+too: the models that transcribe, those that find by meaning and those that read aloud are read with them, and kept apart
 (`jess.commands.models.speech`, `embeddings`, `voices`).
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from decimal import Decimal
 from typing import Annotated, Any
+from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.layer import NotFoundError
+from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.models.embeddings import read_embedding_models
-from jess.commands.models.key import models_key
-from jess.commands.models.listing import EndDate, PricesUnreadError, keep_listed, read_list
+from jess.commands.models.listing import EndDate, PricesUnreadError, keep_listed
+from jess.commands.models.picks import Pick
+from jess.commands.models.places import ABOUT, place_keys
 from jess.commands.models.private import private_offers
 from jess.commands.models.speech import read_speech_models
 from jess.commands.models.voices import read_voice_models
@@ -26,6 +29,7 @@ from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SecretNotFoundError
 from jess.db.model_models import MODEL_LENGTH, ModelPrice
 from jess.db.user import require_user
+from shared.models_contract import Place
 
 MILLION = 1_000_000
 # PostgreSQL's integers
@@ -48,14 +52,16 @@ def _score_of(benchmarks: object) -> Decimal | None:
 
 
 class ModelNotListedError(NotFoundError):
-    def __init__(self, model: str) -> None:
-        super().__init__(f"OpenRouter lists no model {model} with a price")
+    def __init__(self, pick: Pick) -> None:
+        super().__init__(f"{ABOUT[pick.place].label} lists no model {pick.model} with a price")
 
 
 class _Pricing(BaseModel):
     prompt: _Price
     completion: _Price
     request: _Price = Decimal(0)
+    # Of a token found in the cache. None: as any other
+    input_cache_read: _Price | None = None
     # Dearer ways to bill the same tokens: written to the cache, thought before the answer
     input_cache_write: _Price = Decimal(0)
     internal_reasoning: _Price = Decimal(0)
@@ -85,6 +91,7 @@ class Listed(BaseModel):
 class ModelView(BaseModel):
     """A model to pick, with its price in dollars for a million tokens, read and written."""
 
+    place: Place
     model: str
     name: str
     read_per_million: float
@@ -113,22 +120,42 @@ def entries_of(listed: list[Any]) -> list[Listed]:
     return list(found.values())
 
 
-async def read_prices(session: AsyncSession, client: SecretsClient) -> int:
-    """Read the lists and keep them in place of the last ones. How many models; without whole lists, none change."""
-    if (secret_id := await models_key(session)) is None:
+async def read_prices(session: AsyncSession, client: SecretsClient, places: Collection[Place] = tuple(Place)) -> int:
+    """
+    Read the lists of these places and keep them in place of the last ones. How many models there are.
+
+    Without the whole of a place's lists, none of its own change, and the error comes once the others are read.
+    """
+    from jess.ai.places import PLACES  # noqa: PLC0415 - `jess.ai` uses the commands
+
+    keys = {place: key for place, key in (await place_keys(session)).items() if place in places}
+    if not keys:
         raise SecretNotFoundError
-    user = await require_user(session)
-    entries = entries_of(await read_list(client, user, secret_id, "/models"))
-    offers = await private_offers(client, user, secret_id)
-    count = len(entries) + await read_speech_models(session, client, secret_id, offers)
-    count += await read_embedding_models(session, client, secret_id, offers)
-    count += await read_voice_models(session, client, secret_id, offers)
-    await save_prices(session, entries)
+    user, count, failed = await require_user(session), 0, None
+    for place, key in keys.items():
+        try:
+            async with session.begin_nested():
+                entries = await PLACES[place].listed(client, user, key)
+                await save_prices(session, entries, place)
+                count += len(entries)
+                if place is Place.OPENROUTER:
+                    count += await _read_other_kinds(session, client, user, key)
+        except CommandError as error:
+            failed = error
+    if failed is not None:
+        raise failed
     return count
 
 
-async def save_prices(session: AsyncSession, entries: Sequence[Listed]) -> None:
-    await keep_listed(session, ModelPrice, [row_of(entry) for entry in entries])
+async def _read_other_kinds(session: AsyncSession, client: SecretsClient, user: UUID, key: UUID) -> int:
+    offers = await private_offers(client, user, key)
+    count = await read_speech_models(session, client, key, offers)
+    count += await read_embedding_models(session, client, key, offers)
+    return count + await read_voice_models(session, client, key, offers)
+
+
+async def save_prices(session: AsyncSession, entries: Sequence[Listed], place: Place = Place.OPENROUTER) -> None:
+    await keep_listed(session, ModelPrice, [{"place": place.value, **row_of(each)} for each in entries], place)
 
 
 def row_of(entry: Listed) -> dict[str, Any]:
@@ -140,6 +167,8 @@ def row_of(entry: Listed) -> dict[str, Any]:
         "read_price": max(price.prompt, price.input_cache_write),
         "written_price": max(price.completion, price.internal_reasoning),
         "call_price": price.request,
+        "plain_price": price.prompt,
+        "cached_price": price.prompt if price.input_cache_read is None else price.input_cache_read,
         "context_tokens": entry.context_length,
         "max_written_tokens": min(
             entry.top_provider.max_completion_tokens or entry.context_length, entry.context_length
@@ -153,12 +182,15 @@ def row_of(entry: Listed) -> dict[str, Any]:
 
 async def list_models(session: AsyncSession) -> list[ModelView]:
     """The models to pick from, by name."""
-    rows = (await session.execute(select(ModelPrice).order_by(ModelPrice.name, ModelPrice.model))).scalars()
+    rows = (
+        await session.execute(select(ModelPrice).order_by(ModelPrice.name, ModelPrice.place, ModelPrice.model))
+    ).scalars()
     return [_view(row) for row in rows]
 
 
 def _view(row: ModelPrice) -> ModelView:
     return ModelView(
+        place=Place(row.place),
         model=row.model,
         name=row.name,
         read_per_million=float(row.read_price * MILLION),
@@ -169,14 +201,18 @@ def _view(row: ModelPrice) -> ModelView:
     )
 
 
-async def price_of(session: AsyncSession, model: str) -> ModelPrice:
-    row = (await session.execute(select(ModelPrice).where(ModelPrice.model == model))).scalar_one_or_none()
-    if row is None:
-        raise ModelNotListedError(model)
+def pick_of(row: ModelPrice) -> Pick:
+    return Pick(place=Place(row.place), model=row.model)
+
+
+async def price_of(session: AsyncSession, pick: Pick) -> ModelPrice:
+    its = select(ModelPrice).where(ModelPrice.place == pick.place.value, ModelPrice.model == pick.model)
+    if (row := (await session.execute(its)).scalar_one_or_none()) is None:
+        raise ModelNotListedError(pick)
     return row
 
 
-async def examples(session: AsyncSession) -> tuple[str, str]:
+async def examples(session: AsyncSession) -> tuple[Pick, Pick]:
     """A main and a cheap model of invented names, for the commands' examples."""
     listed = [
         Listed(
@@ -188,4 +224,5 @@ async def examples(session: AsyncSession) -> tuple[str, str]:
         for name, price in (("large", 4), ("small", 1))
     ]
     await save_prices(session, listed)
-    return listed[0].id, listed[1].id
+    main, cheap = (Pick(place=Place.OPENROUTER, model=each.id) for each in listed)
+    return main, cheap

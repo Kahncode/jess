@@ -150,8 +150,10 @@ async def test_an_answer_that_never_holds_is_tried_a_few_times_only(noting: Noti
 
 async def test_an_outage_uses_up_no_try(noting: Noting) -> None:
     await noting.meet("Kick-off", with_=("ada@example.com",))
-    for _ in range(MOST_TRIES + 1):
-        await noting.wake(503)
+    await noting.wake(503)
+    for _ in range(MOST_TRIES):  # its model rests: nothing is asked
+        await noting.wake()
+    await noting.desk.run("DELETE FROM model_rests")
     await noting.wake(notes(about=[("A kick-off", 0)]))
     assert await noting.notes("Kick-off") is not None
 

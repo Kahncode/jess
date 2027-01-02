@@ -262,9 +262,11 @@ it("changes the chat's model, with its price", async () => {
   const { jess } = open(chat("a"));
   const picker = await screen.findByRole("combobox", { name: "Model for this chat" });
   expect(picker).toHaveTextContent(/Cedar Small · about .* read, .* written, per million words/);
-  fireEvent.change(picker, { target: { value: "cedar/small" } });
+  fireEvent.change(picker, { target: { value: "openrouter/cedar/small" } });
   await waitFor(() => {
-    expect(jess.writes).toEqual([["PATCH /api/chats/a", { model: "cedar/small" }]]);
+    expect(jess.writes).toEqual([
+      ["PATCH /api/chats/a", { model: { place: "openrouter", model: "cedar/small" } }],
+    ]);
   });
 });
 

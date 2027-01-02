@@ -9,8 +9,11 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.runs.parking import go_on_rested
 from jess.commands.skills.listing import skill_index
+from jess.commands.skills.tries import fixes_in_a_row
 from jess.db.database import Database
+from jess.jobs import defer
 from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
@@ -189,6 +192,26 @@ async def test_after_three_fixes_that_didnt_help_one_card_asks_and_its_routine_w
     assert (await desk.settle())["minutes"].text == skill()
     assert "Start with what was decided" in await run(desk, routine)
     assert await cards(desk) == []
+
+
+async def test_a_run_whose_models_rest_is_no_good_use_of_a_skill(desk: SkillDesk) -> None:
+    chats, routine = desk.routines.chats, await desk.routines.add(own("Minutes", "Write my minutes"))
+    chats.outside.answers = [follow(), answers(PASSES), 400]
+    await desk.routines.run(routine)
+    chats.outside.answers = [follow(), 503]
+    await desk.routines.run(routine)
+    await chats.models.back()
+    (rested,) = await desk.routines.rows("SELECT id FROM runs WHERE state ->> 'rests_until' IS NOT NULL")
+    async with chats.work.transaction() as session:
+        await defer(session, go_on_rested, run_id=str(rested["id"]))
+    # It goes on and fails: the second in a row
+    assert await fixes(desk, 400, answers(FIXED), answers(PASSES)) == FIXED["text"]
+
+    chats.outside.answers = [follow(), 503]
+    await desk.routines.run(routine)
+    row = (await desk.settle())["minutes"]
+    async with chats.work.transaction() as session:
+        assert (await fixes_in_a_row(session, row)).fixes == 1
 
 
 @pytest.mark.parametrize(

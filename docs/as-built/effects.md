@@ -358,7 +358,7 @@ yours on them. No tool offers them to a run: code calls `organize`.
 
 ## The automatic reply
 
-Gmail's own automatic reply while you are away (features §7b, D207; migration 0139; `jess/commands/auto_reply/`,
+Gmail's own automatic reply while you are away (features §7b, D207; migration 0140; `jess/commands/auto_reply/`,
 `jess/tools/auto_reply.py`). Gmail sends it: Jess only asks, then sets it.
 
 - **Always a card:** `mail.auto_reply` turns it on and `mail.auto_reply_off` turns it off. Both have the ceiling "ask",

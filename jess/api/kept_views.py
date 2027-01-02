@@ -39,7 +39,7 @@ class ViewChanges(BaseModel):
     filter: ViewFilter | None = None
 
 
-class Place(BaseModel):
+class ViewPlace(BaseModel):
     # Among the others: 0 is the first
     to: Annotated[int, Field(ge=0)]
 
@@ -62,7 +62,7 @@ async def change_view(session: Session, view_id: UUID, body: ViewChanges) -> Wri
 
 
 @router.post("/{view_id}/move", responses=REFUSED)
-async def move_view(session: Session, view_id: UUID, body: Place) -> Written[None]:
+async def move_view(session: Session, view_id: UUID, body: ViewPlace) -> Written[None]:
     return await run(session, MoveView(view_id=view_id, to=body.to))
 
 

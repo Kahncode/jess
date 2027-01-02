@@ -111,6 +111,7 @@ BOOKKEEPING_TABLES = frozenset(
         # What your rules in your own words answered: asked again when it isn't there
         "rule_answers",
         "model_prices",
+        "model_rests",
         "speech_models",
         "embedding_models",
         "voice_models",

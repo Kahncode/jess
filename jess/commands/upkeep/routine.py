@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.first import try_first
 from jess.commands.followers import follow_tables
-from jess.commands.models.key import NEEDS_KEY
+from jess.commands.models.places import NEEDS_PLACE
 from jess.commands.runs.agents import queue_run
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.next_time import keep_next_time
@@ -65,7 +65,7 @@ async def the_routine(session: AsyncSession) -> Routine:
         label=LABEL,
         script=_script,
         next_time=lambda after: next_upkeep(often, after, zone),
-        needs=(NEEDS_KEY,),
+        needs=(NEEDS_PLACE,),
         calls_model=True,
     )
 
@@ -81,7 +81,7 @@ async def turn_on(session: AsyncSession, now: datetime) -> None:
     """From the first script or skill on, with nobody asking for it. Turned off afterwards, it stays off."""
     if (await read_settings(session)).upkeep is Upkeep.OFF or not await _is_there_any(session):
         return
-    if await NEEDS_KEY.present(session):
+    if await NEEDS_PLACE.present(session):
         await try_first(session, await the_routine(session), now)
 
 

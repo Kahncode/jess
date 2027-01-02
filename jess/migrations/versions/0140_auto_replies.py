@@ -1,8 +1,8 @@
 """
 Gmail's automatic reply: what you allow, and what Jess did to it
 
-Revision ID: 0139
-Revises: 0138
+Revision ID: 0140
+Revises: 0139
 Create Date: 2027-01-02
 """
 
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0139"
-down_revision: str | None = "0138"
+revision: str = "0140"
+down_revision: str | None = "0139"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

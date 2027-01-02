@@ -138,6 +138,7 @@ async def test_a_failed_part_waits_and_is_taken_up_again(desk: GoingThrough) -> 
     assert (await desk.get(f"/api/imports/{import_id}"))["stuck_why"]
     assert await desk.cards() == []
     desk.models.answers = whole
+    await desk.importing.desk.run("DELETE FROM model_rests")
     await desk.importing.desk.run("UPDATE import_parts SET next_try_at = now()")
     await desk.look_after()
     assert len(await desk.cards()) == 1
@@ -151,6 +152,7 @@ async def test_going_on_after_a_failed_grouping_starts_it_at_once(desk: GoingThr
     import_id = await desk.start({"a.md": b"A"})
     assert (await desk.go(import_id, "pause")).status_code == 200
     desk.models.answers = whole
+    await desk.importing.desk.run("DELETE FROM model_rests")
     await desk.go(import_id, "go_on")
     assert len(await desk.cards()) == 1
 

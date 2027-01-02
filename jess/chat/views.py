@@ -23,6 +23,8 @@ from jess.commands.costs.limits import Target
 from jess.commands.decisions.views import DecisionView, read_decision
 from jess.commands.items.common import ItemRef
 from jess.commands.mcp.finding.rows import FoundView, found_in_chat, waits_in_chat
+from jess.commands.models.picks import Pick, pick_or_none
+from jess.commands.runs.answered import AnsweredBy, answered_by
 from jess.commands.runs.questions import open_question
 from jess.commands.series import clock
 from jess.db.agent_models import AgentKeyRow
@@ -47,6 +49,8 @@ class ReplyWork(BaseModel):
     opens: str | None
     # It is what work handed over reports, not a turn's
     background: bool
+    # The models that answered in it
+    models: list[AnsweredBy]
     # When Jess prepared it, before this chat was opened at its task's time. None: it was said as it was made
     prepared_at: datetime | None
     # What undoes all it changed (`POST /api/activity/{id}/undo`); None: it changed nothing, or you undid it
@@ -100,8 +104,8 @@ class ChatView(BaseModel):
     title: str
     # None: only you write in it
     agent: ChatOf | None
-    # Its own; None: the one conversations use
-    model: str | None
+    # Its own; None: those conversations use
+    model: Pick | None
     guide: GuideContext | None
     # The page of the brain it is about
     page: PageName | None
@@ -211,7 +215,7 @@ async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
         id=chat.id,
         title=chat.title,
         agent=await _agent(session, chat),
-        model=chat.model,
+        model=pick_or_none(chat.place, chat.model),
         page=None if chat.page is None else named(chat.page),
         guide=None if chat.guide is None else GuideContext.model_validate(chat.guide),
         items=[ItemRef(id=i, title=title) for i, title in (await session.execute(items.order_by(ChatItem.id))).all()],
@@ -235,17 +239,20 @@ async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
     started = await read_started(session, chat_id)
     pictures = await picture_refs(session, chat_id)
     took = await lasted(session, chat_id)
+    answered = await answered_by(session, [row[1].id for row in rows if row[1] is not None])
     tools, opened = await tools_used(session, chat_id), await views_opened(session, chat_id)
-    return [_message(row, tools, opened, pictures, started, took) for row in rows]
+    return [_message(row, tools, opened, pictures, started, took, answered=answered) for row in rows]
 
 
-def _message(  # noqa: PLR0913, PLR0917 - what each part of it is read from
+def _message(  # noqa: PLR0913, PLR0917 - what its parts are read from
     row: Row[Message, Any, bool],
     tools: dict[UUID, list[ToolUsed]],
     opened: dict[UUID, str],
     pictures: dict[UUID, list[PictureRef]],
     started: dict[UUID, Started],
     took: dict[UUID, float],
+    *,
+    answered: dict[UUID, list[AnsweredBy]],
 ) -> MessageView:
     message, changed = row[0], row[2]
     run: Run | None = row[1]
@@ -266,6 +273,7 @@ def _message(  # noqa: PLR0913, PLR0917 - what each part of it is read from
             cost=run.cost + theirs.cost,
             seconds=took.get(run.id),
             background=run.works_for_id is not None,
+            models=answered.get(run.id, []),
             opens=opened.get(run.id),
             prepared_at=run.finished_at if run.chat_id is None and run.works_for_id is None else None,
             change_set_id=run.change_set_id if changed else None,
