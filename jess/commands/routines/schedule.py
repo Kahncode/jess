@@ -5,18 +5,19 @@ Pure: from your windows as they are, each time asked. A day without a window has
 a week without one has no end: the routine then waits for the next that has.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from jess.commands.conditions.specs import EventChanges, EventEnds, ItemStatusIs, ReplyArrives
-from jess.commands.scheduling.hours import Hours, TimeOfDay
+from jess.commands.items.time_boxes import last_day, nearest_quarter, next_quarter, quarter_of
+from jess.commands.scheduling.hours import Hours, TimeOfDay, refuse
 from jess.commands.scheduling.kinds import Days
 from jess.commands.scheduling.spans import MIDNIGHT, Span
 from jess.commands.series.rules import comes_at
@@ -36,6 +37,8 @@ class Follows(StrEnum):
     WORK_END = "work_end"
     # Two hours before the last work window of the week ends
     WORK_WEEK_END = "work_week_end"
+    # The start of work on the first work day of the quarter's last week
+    QUARTER_END = "quarter_end"
 
 
 class _Schedule(BaseModel):
@@ -52,12 +55,20 @@ class FollowsHours(_Schedule):
 
 
 class AtTime(_Schedule):
-    """A time you set, on days of the week (0 is Monday), or on the first of them in each month."""
+    """A time you set, on days of the week (0 is Monday), or on the first of them in each month, or each quarter's end."""
 
     kind: Literal["at_time"] = "at_time"
     at: TimeOfDay
     days: Days
     monthly: bool = False
+    # On the first of them in the last week of each quarter
+    quarterly: bool = False
+
+    @model_validator(mode="after")
+    def _one_rhythm(self) -> Self:
+        if self.monthly and self.quarterly:
+            refuse("one_rhythm", "It is each month or each quarter, not both")
+        return self
 
 
 class NewMail(_Schedule):
@@ -142,8 +153,12 @@ class YourHours:
         return next((at for at in times if at > after), None)
 
     def once_per(self, schedule: Schedule, ran_at: datetime) -> datetime:
-        """The end of the day, or of the week, that a run stands for: moved hours never bring a second one in it."""
+        """The end of the day, week or quarter that a run stands for: moved hours never bring a second one in it."""
         day = ran_at.astimezone(self.zone).date()
+        if _by_quarter(schedule):
+            # Moved past the quarter's end, it still stands for that one
+            ended = nearest_quarter(day) - _DAY
+            return comes_at(max(ended, day) + _DAY, None, self.zone) - timedelta(microseconds=1)
         weekly = isinstance(schedule, FollowsHours) and schedule.follows is Follows.WORK_WEEK_END
         last = self._first_day(day) + 6 * _DAY if weekly else day
         return comes_at(last + _DAY, None, self.zone) - timedelta(microseconds=1)
@@ -157,12 +172,35 @@ class YourHours:
         first = after.astimezone(self.zone).date() - _DAY
         return (first + number * _DAY for number in range(_LOOKS_AHEAD))
 
+    def _quarter_ends(self, after: datetime, has: Callable[[date], bool]) -> Iterator[date]:
+        """The first day there is in each quarter's last week, or in the week before when that week has none."""
+        quarter = quarter_of(after.astimezone(self.zone).date())
+        for _ in range(_LOOKS_AHEAD // 90 + 1):
+            ends = last_day(quarter)
+            first = self._first_day(ends)
+            week = (first + number * _DAY for start in (0, -7) for number in range(start, start + 7))
+            found = next((day for day in week if day <= ends and has(day)), None)
+            if found is not None:
+                yield found
+            quarter = next_quarter(quarter)
+
     def _set_times(self, schedule: AtTime, after: datetime) -> Iterator[datetime]:
+        if schedule.quarterly:
+            days = self._quarter_ends(after, lambda day: day.weekday() in schedule.days)
+            yield from (comes_at(day, schedule.at, self.zone) for day in days)
+            return
         for day in self._days(after):
             if day.weekday() in schedule.days and not (schedule.monthly and _earlier_in_month(day, schedule.days)):
                 yield comes_at(day, schedule.at, self.zone)
 
     def _followed(self, schedule: FollowsHours, after: datetime) -> Iterator[datetime]:
+        if schedule.follows is Follows.QUARTER_END:
+            # Days for work, or any with a window when none of your windows is for work
+            by_work = any(window.work for window in self.windows)
+            works = {True} if by_work else {True, False}
+            for day in self._quarter_ends(after, lambda day: any(work in works for _, work in self.on(day))):
+                yield next(span.starts_at for span, work in self.on(day) if work in works)
+            return
         if schedule.follows is Follows.WORK_WEEK_END:
             first = self._first_day(after.astimezone(self.zone).date()) - 7 * _DAY
             for week in range(_LOOKS_AHEAD // 7):
@@ -176,6 +214,12 @@ class YourHours:
                 yield windows[0][0].starts_at
             elif (ends_at := _work_ends(windows)) is not None:
                 yield ends_at
+
+
+def _by_quarter(schedule: Schedule) -> bool:
+    if isinstance(schedule, AtTime):
+        return schedule.quarterly
+    return isinstance(schedule, FollowsHours) and schedule.follows is Follows.QUARTER_END
 
 
 def _work_ends(windows: Sequence[tuple[Span, bool]]) -> datetime | None:

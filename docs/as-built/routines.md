@@ -1,6 +1,6 @@
 # Routines
 
-The routines made of parts, whose parts, order, days and time are yours ([features §10](../spec/features/05-routines-and-daily-work.md); `jess/commands/routines/`, `jess/chat/routines.py`, `jess/tools/routines.py`, `jess/api/routines.py`), changed on [its page in Automations](frontend.md). The parts built in are those of [the morning brief and the evening wrap](brief-and-wrap.md), and of the [weekly review](weekly-review.md). Tests use parts of their own (`tests/routine_desk.py`).
+The routines made of parts, whose parts, order, days and time are yours ([features §10](../spec/features/05-routines-and-daily-work.md); `jess/commands/routines/`, `jess/chat/routines.py`, `jess/tools/routines.py`, `jess/api/routines.py`), changed on [its page in Automations](frontend.md). The parts built in are those of [the morning brief and the evening wrap](brief-and-wrap.md), of the [weekly review](weekly-review.md) and of the [goals review](goals-review.md). Tests use parts of their own (`tests/routine_desk.py`).
 
 ## A routine and its parts
 
@@ -13,7 +13,7 @@ The routines made of parts, whose parts, order, days and time are yours ([featur
 
 ## Those Jess ships
 
-`shipped.py` says what each starts as, and it is yours to change from then on, as any: [the morning brief and the evening wrap](brief-and-wrap.md), and the [weekly review](weekly-review.md), whose run has a script of its own (`runs_by`).
+`shipped.py` says what each starts as, and it is yours to change from then on, as any: [the morning brief and the evening wrap](brief-and-wrap.md), the [weekly review](weekly-review.md) and the [goals review](goals-review.md), whose runs have a script of their own (`runs_by`). A review also has a length, `length_min`, kept in your calendar; one given to another routine is refused (422 `no_length`).
 
 - **Added once,** off (`routines.ship`): with your first passkey, and on an instance set up before, from the worker's poll. `shipped` says which one it is, whatever its name and parts became. One you removed isn't added again.
 - **On** when you keep the onboarding's card (`POST /api/routines/keep-shipped`), but for those turned off there (`off`), with no try first. Someone who finished the onboarding gets that card as something new.
@@ -22,10 +22,10 @@ The routines made of parts, whose parts, order, days and time are yours ([featur
 
 `schedule.py` works it out from your windows, each time it is asked; a day is one where you are.
 
-- **Follows your hours:** the start of the day's first window, the end of work, or two hours before the last work window of the week ends. A window is for work when its `work` says so: Work and Deep work, to start with, and any you turn "This is work" on for, in [the windows editor](frontend.md). A day, or a week, without a work window ends with its last window. One without any window has no such time, so nothing runs.
-- **At a time you set,** on days of the week, or on the first of those days in each month.
+- **Follows your hours:** the start of the day's first window, the end of work, two hours before the last work window of the week ends, or the start of work on [the first work day of a quarter's last week](goals-review.md#which-quarter-and-when). A window is for work when its `work` says so: Work and Deep work, to start with, and any you turn "This is work" on for, in [the windows editor](frontend.md). A day, or a week, without a work window ends with its last window. One without any window has no such time, so nothing runs.
+- **At a time you set,** on days of the week, or on the first of those days in each month, or in the last week of each quarter.
 - **When something happens:** see below. It then has no next time, and Automations lists it under "When something happens", with what starts it in words.
-- **Its next wake moves** in the same change set that changed your windows, your time zone or the routine, an undo included (`following.py`, by `follow_tables` in `jess/commands/followers.py`). A time you moved by hand stays, one you skipped stays skipped, and one that ran today, or this week, doesn't run again in it.
+- **Its next wake moves** in the same change set that changed your windows, your time zone or the routine, an undo included (`following.py`, by `follow_tables` in `jess/commands/followers.py`). A time you moved by hand stays, one you skipped stays skipped, and one that ran today, this week or for this quarter, doesn't run again in it.
 
 ## Starting on what happens
 

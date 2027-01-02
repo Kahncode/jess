@@ -10,24 +10,40 @@ import { Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
 import type { LooseEnd, Review, ReviewWrites } from "./data";
 import { PartHead } from "./part-head";
-import { answerWord, askedBy, questionOf, saidTo, takesStep, whyAsked } from "./words";
+import {
+  answerWord,
+  askedBy,
+  numberOf,
+  questionOf,
+  saidTo,
+  takesMore,
+  typedLabel,
+  whyAsked,
+} from "./words";
 
 type Said = LooseEnd["answers"][number];
 // Never what someone types: a title has no space at its end
 const BACK = "back ";
 
-/** Its answer, or the step it asks for then, sent as it is pressed. */
+/** Its answer, or the step or the number it asks for then, sent as it is pressed. */
 function useAnswering(asked: LooseEnd, writes: ReviewWrites) {
-  // The answer that waits for its step
-  const [adding, setAdding] = useState<Said | null>(null);
+  // The answer that waits for its step or its number
+  const [adding, setAdding] = useState<Extract<Said, "step" | "first_step" | "said"> | null>(null);
   // An answered card plays its beat before what you said takes its place
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [turn, setTurn] = useState(0);
-  const send = (answer: Said, step?: string) => {
+  const send = (answer: Said, typed?: string) => {
+    const value = answer === "said" ? numberOf(typed ?? "") : null;
+    if (Number.isNaN(value)) {
+      setFailed("That isn't a number.");
+      setTurn((now) => now + 1);
+      return;
+    }
     setFailed(null);
     setPlaying(true);
-    writes.answer(asked.id, { answer, ...(step && { step }) }).catch((error: unknown) => {
+    const more = value === null ? typed && { step: typed } : { value };
+    writes.answer(asked.id, { answer, ...more }).catch((error: unknown) => {
       const already = error instanceof ApiError && error.code === "answered_already";
       setFailed(already ? "You answered this already." : "That didn't go through. Try again.");
       setPlaying(false);
@@ -41,11 +57,11 @@ function useAnswering(asked: LooseEnd, writes: ReviewWrites) {
     turn,
     onAnswer: (pressed: string) => {
       if (adding && pressed !== BACK) send(adding, pressed);
-      else if (!adding && !takesStep(pressed)) send(pressed as Said);
+      else if (!adding && !takesMore(pressed)) send(pressed as Said);
     },
     onDone: (pressed: string) => {
       setPlaying(false);
-      setAdding(!adding && takesStep(pressed) ? pressed : null);
+      setAdding(!adding && takesMore(pressed) ? pressed : null);
     },
   };
 }
@@ -83,10 +99,14 @@ function Question({ asked, writes }: { asked: LooseEnd; writes: ReviewWrites }) 
       <DecisionCard
         key={`${adding ?? ""} ${String(turn)}`}
         question={questionOf(asked)}
-        why={adding ? "It goes in it, and I suggest it for next week." : whyAsked(format, asked)}
+        why={
+          adding && adding !== "said"
+            ? "It goes in it, and I suggest it for next week."
+            : whyAsked(format, asked)
+        }
         answers={
           adding
-            ? { kind: "fill", label: adding === "step" ? "The next step" : "The first step" }
+            ? { kind: "fill", label: typedLabel(adding), numeric: adding === "said" }
             : {
                 kind: "choose",
                 options: asked.answers.map((said) => ({ id: said, label: answerWord(said) })),
@@ -102,12 +122,14 @@ function Question({ asked, writes }: { asked: LooseEnd; writes: ReviewWrites }) 
 }
 
 export function LooseEnds({ review, writes }: { review: Review; writes: ReviewWrites }) {
-  const count = (never: boolean) =>
-    review.loose_ends.filter(({ about }) => (about !== "no_step") === never).length;
-  const [steps, never] = [count(false), count(true)];
+  const count = (...abouts: LooseEnd["about"][]) =>
+    review.loose_ends.filter(({ about }) => abouts.includes(about)).length;
+  const [steps, never] = [count("no_step"), count("never", "in_the_way")];
+  const numbers = count("number");
   const said = [
     steps && `${steps === 1 ? "one project" : `${String(steps)} projects`} without a next step`,
     never && `${never === 1 ? "one thing" : `${String(never)} things`} you never get to`,
+    numbers && `${numbers === 1 ? "one number" : `${String(numbers)} numbers`} only you know`,
   ]
     .filter(Boolean)
     .join(", and ");

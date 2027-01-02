@@ -138,7 +138,13 @@ it("takes back a skip that couldn't be saved, and adds nothing then", async () =
 
 it("says what a job and its script become, by what they do, and when the routine runs", async () => {
   const written = { does: "Reads the price on a page", update: false, changed_in_jess: false };
-  const schedule = { kind: "at_time" as const, at: "09:00:00", days: [0], monthly: false };
+  const schedule = {
+    kind: "at_time" as const,
+    at: "09:00:00",
+    days: [0],
+    monthly: false,
+    quarterly: false,
+  };
   inbox({
     kind: "work",
     things: [

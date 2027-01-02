@@ -26,6 +26,7 @@ from jess.commands.layer import Actor, Command, Done
 from jess.commands.objectives.commands import NotChosenError
 from jess.commands.objectives.views import Objective, ObjectiveState, PlannedTime, read_week
 from jess.commands.objectives.weeks import WEEK, same_week
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.rows import get_open
 from jess.db.item_models import Item, ItemEvent
 from jess.db.passed_models import PassedTime
@@ -201,11 +202,11 @@ class CorrectLastWeek(Command[None]):
     how: How
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        review, item = await get_open(session, self.review_id), await get_item(session, self.item_id)
+        review, item = await get_open(session, self.review_id, ReviewKind.WEEKLY), await get_item(session, self.item_id)
         chosen = update(WeekObjective).where(WeekObjective.item_id == item.id, same_week(review.week - WEEK))
         if (await session.execute(chosen.values(said=self.how).returning(WeekObjective.id))).first() is None:
             raise NotChosenError(item.title)
-        if self.how is How.DONE and item.status in OPEN_STATUSES and not await _has_more(session, item.id):
+        if self.how is How.DONE and item.status in OPEN_STATUSES and not await has_more(session, item.id):
             await Complete(item_id=item.id).apply(session)
         elif self.how is not How.DONE and item.status == Status.DONE:
             back = Status.IN_PROGRESS if self.how is How.PARTLY_DONE else Status.NOT_STARTED
@@ -220,7 +221,7 @@ class CorrectLastWeek(Command[None]):
         return cls(review_id=found.review_id, item_id=found.objective, how=How.DONE)
 
 
-async def _has_more(session: AsyncSession, item_id: UUID) -> bool:
+async def has_more(session: AsyncSession, item_id: UUID) -> bool:
     """Something open under it, or a time it repeats at."""
     under = select(Item.id).where(Item.parent_id == item_id, Item.status.in_(OPEN_STATUSES))
     repeats = select(Series.id).where(Series.item_id == item_id, Series.stopped_at.is_(None))

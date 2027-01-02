@@ -1,5 +1,5 @@
 """
-The routines Jess ships (features §10): the brief, the wrap and the weekly review, with the parts each starts with.
+The routines Jess ships (features §10): the brief, the wrap and the two reviews, with the parts each starts with.
 
 - **There from the start, and off**: you see them with their times on the onboarding's card, or on the card for something
   new when the instance was set up before. Keeping that card turns them on, but for those you turned off on it.
@@ -40,11 +40,13 @@ class _Ships:
     schedule: Schedule
     parts: tuple[str, ...]
     answered: bool = False
+    length_min: int | None = None
 
     @property
     def spec(self) -> RoutineSpec:
         parts = tuple(RoutinePartSpec(part=BuiltInPart(kind=each)) for each in self.parts)
-        return RoutineSpec(name=self.name, schedule=self.schedule, answered=self.answered, parts=parts)
+        said = {"name": self.name, "schedule": self.schedule, "answered": self.answered}
+        return RoutineSpec(**said, length_min=self.length_min, parts=parts)
 
 
 SHIPS = {
@@ -77,8 +79,16 @@ SHIPS = {
     Shipped.WEEKLY_REVIEW: _Ships(
         "Weekly review",
         FollowsHours(follows=Follows.WORK_WEEK_END),
-        ("review.last_week", "review.loose_ends", "review.objectives", "review.plan"),
+        ("review.last_week", "review.goals", "review.loose_ends", "review.objectives", "review.plan"),
         answered=True,
+        length_min=30,
+    ),
+    Shipped.GOALS_REVIEW: _Ships(
+        "Goals review",
+        FollowsHours(follows=Follows.QUARTER_END),
+        ("goals_review.year", "goals_review.last_quarter", "goals_review.stalled", "goals_review.next_quarter"),
+        answered=True,
+        length_min=120,
     ),
 }
 # A brief is for the morning, and a wrap for its day (tech §3.4)

@@ -3,6 +3,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { scheduleOf, typedOf } from "@/routes/routines/schedule";
 import { renderAt } from "@/test/app";
 import { own, review } from "@/test/fake-routines";
 import { serveRoutinesPage } from "@/test/fake-routines-page";
@@ -26,7 +27,7 @@ const money = review({
   name: "Money",
   shipped: null,
   is_on: false,
-  schedule: { kind: "at_time", at: "10:00", days: [5], monthly: false },
+  schedule: { kind: "at_time", at: "10:00", days: [5], monthly: false, quarterly: false },
   parts: [own("spent", "Spending", "Go through it with me")],
 });
 
@@ -62,4 +63,17 @@ it("keeps what starts it while a part is written, and asks before it is lost", a
   const asked = await screen.findByRole("dialog", { name: "Leave without saving?" });
   fireEvent.click(within(asked).getByRole("button", { name: "Stay here" }));
   expect(screen.getByLabelText("Only with")).toHaveValue("Northwind");
+});
+
+it.each([
+  ["day:2", [2], {}],
+  ["first:2", [2], { monthly: true }],
+  ["first", [1, 2], { monthly: true }],
+  ["quarter:2", [2], { quarterly: true }],
+  ["quarter", [1, 2], { quarterly: true }],
+])("keeps a time of its own as it is, on %s", (every, days, rhythm) => {
+  const at = { kind: "at_time" as const, at: "10:00", days, monthly: false, quarterly: false };
+  const schedule = { ...at, ...rhythm };
+  expect(typedOf(schedule).every).toBe(every);
+  expect(scheduleOf(typedOf(schedule))).toEqual(schedule);
 });

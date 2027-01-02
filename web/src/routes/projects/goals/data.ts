@@ -9,7 +9,7 @@ import { type Item, isGoal } from "../data";
 export type GoalNumber = Schemas["GoalNumber"];
 export type Goal = Schemas["GoalDetail"];
 export type Measure = Schemas["MeasureView"];
-export type NewMeasure = Schemas["NewMeasure"];
+export type NewMeasure = Schemas["NewMeasure-Input"];
 
 // The work done counts tasks, their links and the times they repeat
 const TABLES = [

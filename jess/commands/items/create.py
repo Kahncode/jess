@@ -42,8 +42,8 @@ from jess.db.user import require_user
 PRESET_DEFAULTS: dict[Preset, dict[str, Any]] = {
     Preset.TASK: {"done_kind": DoneKind.FINITE},
     Preset.PROJECT: {"done_kind": DoneKind.FINITE},
-    Preset.GOAL: {"done_kind": DoneKind.ONGOING, "review_rhythm": ReviewRhythm.MONTHLY},
-    Preset.OBJECTIVE: {"done_kind": DoneKind.FINITE, "review_rhythm": ReviewRhythm.QUARTERLY},
+    Preset.GOAL: {"done_kind": DoneKind.ONGOING},
+    Preset.OBJECTIVE: {"done_kind": DoneKind.FINITE},
     Preset.FOLLOW_UP: {"done_kind": DoneKind.FINITE},
 }
 
