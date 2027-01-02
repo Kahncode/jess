@@ -80,7 +80,10 @@ function useFacts(item: Detail): [string, ReactNode][] {
     ["Project", item.parent?.title ?? null],
     ["Space", spaces.find((s) => s.id === item.space_id)?.name ?? null],
     ...measure,
-    [item.preset === "goal" ? "By" : "Due", item.due ? dueDay(format, item.due) : null],
+    // With a measure, the target says it
+    measure.length > 1
+      ? ["By", null]
+      : [item.preset === "goal" ? "By" : "Due", item.due ? dueDay(format, item.due) : null],
     ["Takes", takesWords(item)],
     ...canHappen,
     ...rules,

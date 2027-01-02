@@ -104,10 +104,11 @@ it("asks on its page how to measure a goal with no number, as the Inbox does", a
   const question = card(
     "c1",
     {
-      type: "choose",
+      template: "choose",
       title: "How do I know “Run 10 km” is going well?",
-      options: [{ id: "asked", label: "Longest run, in km" }],
-    } as never,
+      line: "Every goal needs a number, so I can tell you when it falls behind.",
+      options: [{ key: "way-1", label: "Longest run, to 10 km", suggested: true }],
+    },
     { kind: "goals.measure", matter_key: "goals.measure:g1" },
   );
   const other = card(
@@ -124,6 +125,7 @@ it("asks on its page how to measure a goal with no number, as the Inbox does", a
   renderAt("/projects/g1");
 
   expect(await screen.findByText("How do I know “Run 10 km” is going well?")).toBeVisible();
+  expect(screen.getByText("Longest run, to 10 km")).toBeVisible();
   expect(screen.queryByText("Another goal?")).toBeNull();
   expect(screen.getByText("No number yet")).toBeVisible();
 });
