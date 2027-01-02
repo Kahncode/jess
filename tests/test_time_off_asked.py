@@ -16,6 +16,7 @@ from jess.db.time_off_models import TimeOff
 from jess.settings import JessSettings
 from tests.calendar_copy import NOW
 from tests.fake_calendar import ME
+from tests.items import space
 from tests.own_events_desk import Yours, own_events_desk
 
 DAYS = {"first": "2027-02-03", "last": "2027-02-10"}
@@ -84,3 +85,24 @@ async def test_no_second_event_is_tried_when_google_did_not_answer(yours: Yours)
     yours.desk.google.after = lost
     await off(yours)
     assert len(yours.sent) == 1
+
+
+async def test_spaces_that_share_a_calendar_are_each_asked_about_and_declined_alone(yours: Yours) -> None:
+    async with yours.effects.work.transaction() as session:
+        first, second = [await space(session, name) for name in ("Studio", "Family")]
+    both = DAYS | {"space_ids": [str(first), str(second)]}
+
+    async def asked() -> list[tuple[str, str | None]]:
+        answered = await yours.call("time_off_add", both, "background")
+        return [(each["event"]["state"], each["event"]["decision_id"]) for each in answered.content["spaces"]]
+
+    (one, no), (other, yes) = await asked()
+    assert (one, other) == ("asked", "asked")
+    assert {str(card["id"]) for card in await yours.effects.open_cards()} == {no, yes}
+
+    await yours.answer(no, approved=False)
+    assert await asked() == [("failed", None), ("asked", yes)]
+
+    await yours.answer(yes, approved=True)
+    await yours.effects.carry_out()
+    assert [row.space_id for row in await yours.desk.rows(TimeOff)] == [second]

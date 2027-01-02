@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import starts
 from jess.commands.decisions.templates import Fact
-from jess.commands.effects.actions import Doing, EffectFailedError, TargetState, register_effect
+from jess.commands.effects.actions import Declared, Doing, EffectFailedError, TargetState, register_effect
 from jess.commands.layer import Actor, Done, NotFoundError, execute
 from jess.commands.own_events.actions import CreateEvent
 from jess.commands.own_events.finding import Found, find_calendar
@@ -80,6 +80,11 @@ class CreateTimeOff(CreateEvent):
 
     def change(self) -> EventChange:
         return super().change().model_copy(update={"out_of_office": self.out_of_office})
+
+    def declare(self, target: TargetState | None) -> Declared:
+        """Spaces may share a calendar: each is asked about, and declined, by itself."""
+        declared = super().declare(target)
+        return declared.model_copy(update={"matter": f"{declared.target}/{self.space_id}"})
 
     def title(self) -> str:
         return f"Take {span(self.starts, self.ends, self._zone)} off in {named(self.space)}"

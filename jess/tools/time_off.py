@@ -11,7 +11,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from jess.commands.effects.requesting import RequestEffect
+from jess.commands.effects.requesting import DeclinedError, RequestEffect
 from jess.commands.time_off.adding import NO_OUT_OF_OFFICE, Asked, RecordTimeOff, find_places, time_off
 from jess.outside.sources import Whose, declare
 from jess.tools.effects import EffectResult, run_effect
@@ -86,13 +86,19 @@ async def add(call: Call, new: NewTimeOff) -> Result:
     found, said, card = list[SpaceOff](), list[str](), None
     for space_id, place in places.items():
         away = place.may_be_out_of_office
-        made = await run_effect(call, time_off(asked, space_id, place, out_of_office=away))
-        assert isinstance(made.content, EffectResult)  # noqa: S101 - what it answers
-        if away and made.content.problem == NO_OUT_OF_OFFICE:
-            # Google said no, so nothing was written. After no answer at all, nothing else is tried
-            away = False
-            made = await run_effect(call, time_off(asked, space_id, place, out_of_office=False))
-            assert isinstance(made.content, EffectResult)  # noqa: S101
+        try:
+            made = await run_effect(call, time_off(asked, space_id, place, out_of_office=away))
+            assert isinstance(made.content, EffectResult)  # noqa: S101 - what it answers
+            if away and made.content.problem == NO_OUT_OF_OFFICE:
+                # Google said no, so nothing was written. After no answer at all, nothing else is tried
+                away = False
+                made = await run_effect(call, time_off(asked, space_id, place, out_of_office=False))
+        except DeclinedError as error:
+            # A no to one space says nothing of the others
+            if len(places) == 1:
+                raise
+            made = Result(f"Declined: {place.space}", EffectResult(state="failed", problem=str(error)))
+        assert isinstance(made.content, EffectResult)  # noqa: S101
         found.append(SpaceOff(space_id=space_id, out_of_office=away, event=made.content))
         said.append(made.said)
         card = card or made.decision_id
