@@ -18,6 +18,7 @@ from jess.commands.secrets.refusals import (
     SignInFailedError,
     VaultCannotOpenError,
 )
+from jess.providers.auto_reply import AutoReplyProvider
 from jess.providers.calendars import CalendarProvider
 from jess.providers.contacts import ContactsProvider
 from jess.providers.files import FilesProvider
@@ -31,7 +32,7 @@ from jess.providers.problems import (
     SignInEndedError,
     UnreachableError,
 )
-from jess.providers.registry import calendars_of, contacts_of, files_of, mail_of
+from jess.providers.registry import auto_reply_of, calendars_of, contacts_of, files_of, mail_of
 from jess.providers.writing import WriteRefusedError
 from shared.forward_contract import ForwardRequest, ForwardResponse
 from shared.mail_contract import MailLabel
@@ -130,6 +131,10 @@ def mail_through(
 ) -> MailProvider:
     """`labels`: the id of each of Jess's labels, to say which an email has."""
     return mail_of(_provider(account), _link(client, account), account.project, labels or {})
+
+
+def auto_reply_through(client: SecretsClient, account: SignedInAccount) -> AutoReplyProvider:
+    return auto_reply_of(_provider(account), _link(client, account), account.project)
 
 
 def _provider(account: SignedInAccount) -> Provider:

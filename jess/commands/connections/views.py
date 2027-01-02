@@ -104,7 +104,12 @@ class ConnectionNotFoundError(NotFoundError):
 
 
 def mail_choice(connection: Connection) -> MailChoice:
-    return MailChoice(on=connection.mail, send=connection.mail_send, organize=connection.mail_organize)
+    return MailChoice(
+        on=connection.mail,
+        send=connection.mail_send,
+        organize=connection.mail_organize,
+        auto_reply=connection.mail_auto_reply,
+    )
 
 
 def drive_choice(connection: Connection) -> DriveChoice:

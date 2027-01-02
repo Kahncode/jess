@@ -216,7 +216,8 @@ The Jess calendar, and events written as a whole with their undo (tech §2.7, §
     turn. So does an event that a failed or cut short set wrote and Jess took back (`version_follows` in `journal.py`),
     so the undo can be tried again; a version Jess didn't give still refuses it.
   - A set recorded later ends any write of its events still waiting to be settled.
-  - Emails that Jess archived or labelled are [put back](effects.md#archiving-and-labelling-emails) by the same route.
+  - Emails that Jess archived or labelled are [put back](effects.md#archiving-and-labelling-emails) by the same
+    route, and so is [the automatic reply](effects.md#the-automatic-reply) that was there.
 - **Blocks:** `google_calendar_id` and `google_event_id`, both or neither, written with the block by the
   [plan's commands](replanning.md#replanning), or by `calendars.link_blocks`.
 - **Order of the locks:** whatever writes events or blocks first holds the account's syncs (`hold_syncs`), then locks

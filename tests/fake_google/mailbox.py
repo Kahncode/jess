@@ -42,6 +42,8 @@ class Mailbox:
     loses_answers: bool = False
     # The messages whose headers or text were given, in order
     given: list[str] = field(default_factory=list)
+    # The automatic reply, as Google gives it: what is off or empty is left out
+    vacation: Item = field(default_factory=dict)
     _history: list[Item] = field(default_factory=list)
     _oldest: int = 0
     _numbers: count = field(default_factory=lambda: count(1))

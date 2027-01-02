@@ -64,9 +64,10 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
     `jess_secrets/google/probe.py`.
   - It is also added to the [fake Google](end-to-end.md#the-fake-google) if a journey or a test uses it.
   - A request to Gmail is listed in `jess_secrets/google/mail.py` instead, with its tests in
-    `tests/test_google_mail_broker.py`, or `tests/test_google_mail_moves.py` for a change to where emails are, and what
-    it must refuse also joins `jess_secrets/google/mail_probe.py`, which the self-check runs: never one that deletes an
-    email, reaches Spam, the trash or Gmail's settings.
+    `tests/test_google_mail_broker.py`, or `tests/test_google_mail_moves.py` for a change to where emails are, or
+    `tests/test_google_auto_reply.py` for the automatic reply, and what it must refuse also joins
+    `jess_secrets/google/mail_probe.py`, which the self-check runs: never one that deletes an email, or reaches Spam,
+    the trash or another of Gmail's settings.
   - A request to Drive is written by `jess_secrets/google/drive.py`, never passed on: a new one is added there, held to
     `drive_limits.py`, with its tests in `tests/test_google_drive_broker.py`, or `tests/test_google_drive_changes.py`
     for a change, and what it must refuse also joins `jess_secrets/google/drive_probe.py`.

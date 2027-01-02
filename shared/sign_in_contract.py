@@ -46,6 +46,8 @@ class Permission(StrEnum):
     MAIL_SEND = "mail_send"
     # Put labels on an email, and archive it
     MAIL_ORGANIZE = "mail_organize"
+    # Turn on the mailbox's automatic reply. The provider's permission is wider: the broker narrows it (D207)
+    MAIL_AUTO_REPLY = "mail_auto_reply"
     # The files Jess makes
     DRIVE_FILES = "drive_files"
     # The notes of meetings
@@ -64,7 +66,7 @@ _ALWAYS = (
     Permission.CONTACTS_READ,
 )
 _WITH_MAIL = (Permission.MAIL_READ, Permission.MAIL_LABELS, Permission.MAIL_DRAFTS)
-MAIL = frozenset({*_WITH_MAIL, Permission.MAIL_SEND, Permission.MAIL_ORGANIZE})
+MAIL = frozenset({*_WITH_MAIL, Permission.MAIL_SEND, Permission.MAIL_ORGANIZE, Permission.MAIL_AUTO_REPLY})
 
 
 class MailChoice(Data):
@@ -73,11 +75,12 @@ class MailChoice(Data):
     on: bool = False
     send: bool = False
     organize: bool = False
+    auto_reply: bool = False
 
     @model_validator(mode="after")
     def _only_with_mail(self) -> Self:
-        if not self.on and (self.send or self.organize):
-            msg = "Sending and labelling need mail to be on"
+        if not self.on and (self.send or self.organize or self.auto_reply):
+            msg = "Sending, labelling and automatic replies need mail to be on"
             raise ValueError(msg)
         return self
 
@@ -85,7 +88,8 @@ class MailChoice(Data):
         """What the account is asked for with this choice, calendars and contacts included. Drive's are `drive_permissions`."""
         send = (Permission.MAIL_SEND,) if self.send else ()
         organize = (Permission.MAIL_ORGANIZE,) if self.organize else ()
-        return (*_ALWAYS, *(_WITH_MAIL if self.on else ()), *send, *organize)
+        auto_reply = (Permission.MAIL_AUTO_REPLY,) if self.auto_reply else ()
+        return (*_ALWAYS, *(_WITH_MAIL if self.on else ()), *send, *organize, *auto_reply)
 
 
 def drive_permissions(choice: DriveChoice) -> tuple[Permission, ...]:

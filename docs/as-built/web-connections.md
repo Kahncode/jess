@@ -62,10 +62,10 @@ Google.
 ## Mail of an account
 
 `mail-section.tsx` in `web/src/routes/connect/`, from `setup-0-google-mail.js` (D141, D147, [as built](mail.md)): use
-mail or not, send, and label and archive, with reading and drafts always there with mail.
+mail or not, send, label and archive, and turn on automatic replies, with reading and drafts always there with mail.
 
-- In the guide it is on for a new account, sending and archiving off; left out, neither the guide nor the sign-in names
-  Gmail.
+- In the guide it is on for a new account, with automatic replies, and sending and archiving off; left out, neither the
+  guide nor the sign-in names Gmail.
 - On a connected account (`account-mail.tsx`), turning something on opens Google for that permission, unless Google
   allows it already; turning it off only tells Jess, which stops at once.
 - The test says each permission left unticked, that Gmail is switched off in the app, and whether the sign-in could

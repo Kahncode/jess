@@ -2,11 +2,11 @@
 
 Being off is an event in your calendar, for one space or several
 ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.11](../spec/technical/03-time.md), D206, D209;
-migrations 0134, 0138 and 0140; `jess/commands/time_off/`). Nothing of a space that is off is planned in it, but for
+migrations 0134, 0138 and 0141; `jess/commands/time_off/`). Nothing of a space that is off is planned in it, but for
 what [rules you confirmed](#what-is-still-fine) let through, and what is about it
 [waits until you are back](#what-waits-while-you-are-off).
 
-**Not built yet** (M17): Gmail's automatic reply, and the screens.
+**Not built yet** (M17): the screens.
 
 ## Where a period comes from
 
@@ -40,6 +40,11 @@ A period that ends before its time once it has begun, as its event was deleted o
   an event. It is raised once for each event, follows its dates while it is open, and closes when the event is gone or
   is time off already. Your answer applies to the event as it is then, with undo.
 - All a title can change is whether the card is raised.
+
+## The automatic reply
+
+When you take time off in a chat, Jess offers to turn on [Gmail's automatic reply](effects.md#the-automatic-reply) for
+those days. When that time off moves or ends, a card asks to change the reply or turn it off.
 
 ## What is planned
 
