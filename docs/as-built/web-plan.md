@@ -71,6 +71,8 @@ Also on it:
 - Finishing with open items under it asks first.
 - A project's page has what it cost, this month and so far, and the most it may cost a month; a task's shows what it
   cost once it did (`page/cost.tsx`).
+- A trip's project shows the trip: its dates, place and where you stay, changed there
+  ([as built](trips.md#on-screen)).
 - **Progress and lengths** (`words.ts`): a project's bar goes by the time its tasks take, with the line of a backlog
   that grew; an ongoing one says what was done in the last week and month.
   - A task's length is the one planned, with yours when they differ: "45 min. You said 30 min", on its page, in the
@@ -172,9 +174,20 @@ on a phone, from the [calendar copy](calendars.md#the-calendar-copy), read a per
   is open (`?tab=&day=&open=`), so a reload or a link comes back to it.
 - On a computer something is always open beside the week, what is on or comes next unless you choose; on a phone, only
   what you open, in a sheet over the day.
-- The week starts on the locale's first day; days, hours and the line of now follow the device's time zone, and each day
-  is laid out by its own clock, so a day the clocks change on keeps its hours in place (`arrange.ts`, tested with
-  `TZ=America/New_York`).
+- The week starts on the locale's first day; days, hours and the line of now are by the clock you live by, home's and
+  each trip's while it lasts ([how](trips.md#on-screen)), or the device's when no home time zone is set.
+- Each day is laid out by its own clock, so a day the clocks change on keeps its hours in place (`arrange.ts`, tested
+  with `TZ=America/New_York`). So does a day you change time zones: each event is drawn once, in order. Going west, the
+  hours that come twice are drawn side by side.
+- **Trips and time off are bands** across their days, above the whole days: "Lisbon trip, in Lisbon time", "Time off,
+  Family days", "Public holiday, Christmas". Two on the same days are two bands.
+  - Time off counts from 23 hours, the shortest whole day. What is shorter stays an event.
+  - An event that is time off or a public holiday is its band alone, not drawn twice, whatever accounts have it. The
+    days off are shaded.
+  - The head of a day you leave or come back says "Travel day" in place of the time left.
+  - On a phone, the strip of days marks them, a trip before time off, and the day's line has the trip with its zone.
+  - A band opens its details beside the week (`trips/beside-week.tsx`), with the way to the trip's page.
+- During a trip, an event's details give its time at home too.
 - Whole days, and events of 24 hours or more, go across the top; events at the same time share the column's width. The
   grid shows 08:00 to 20:00, and more when something falls outside.
 - Each event is in its calendar's color at Google; a declined one is left out.
@@ -191,7 +204,7 @@ on a phone, from the [calendar copy](calendars.md#the-calendar-copy), read a per
 - A period the copy doesn't cover says so.
 - Its second tab is the week's [objectives](weekly-objectives.md#the-objectives-tab).
 - The list's filters are over the week too, where what they don't find is [faded](views.md#in-the-week).
-- Not yet: Talk it over (M6), time off and trips (M17).
+- Not yet: Talk it over (M6).
 
 ### The plan on the week
 

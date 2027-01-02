@@ -6,7 +6,7 @@ migrations 0134, 0138 and 0141; `jess/commands/time_off/`). Nothing of a space t
 what [rules you confirmed](#what-is-still-fine) let through, and what is about it
 [waits until you are back](#what-waits-while-you-are-off).
 
-**Not built yet** (M17): the screens.
+**Not built yet** (M17): the screens, but for its [bands in the Week](web-plan.md#the-week).
 
 ## Where a period comes from
 
@@ -160,7 +160,7 @@ planned, free times for a meeting included (`holidays.py`, `respecting.py`).
 | `PUT /api/time-off/holidays/calendars` | Turns a calendar on or off |
 | `PUT /api/time-off/holidays/names` | Leaves a holiday out for every year, or takes it back |
 | `PUT /api/time-off/holidays/days/{day}` | Says whether you work on a holiday's date |
-| `GET /api/days/{day}`, `GET /api/plan/days` | `off`: the spaces that are off that day, each with why (`time_off` or `holiday`), its title and its times |
+| `GET /api/days/{day}`, `GET /api/plan/days` | `off`: the spaces that are off that day, each with why (`time_off` or `holiday`), its title, its times and its events in the calendar copy (`event_ids`), one for each account that has it |
 
 A holiday's name is someone else's words, as Google's shared calendar gives it. So the tool `days_read` gives `off`
 without titles, and the names `holidays_read` gives are [marked and taint the run](outside-words.md).

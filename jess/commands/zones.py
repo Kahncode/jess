@@ -87,6 +87,10 @@ class YourClock(ZoneInfo):
         """The time zone you are in at a moment."""
         return self._zones[bisect_right(self._begins, moment.astimezone(UTC))]
 
+    def turns(self) -> list[tuple[datetime, str]]:
+        """The moments it is put forward or back, each with the zone from then on."""
+        return [(at, zone.key) for at, zone in zip(self._begins, self._zones[1:], strict=True)]
+
     @override
     def fromutc(self, dt: datetime, /) -> datetime:
         moment = dt.replace(tzinfo=UTC)

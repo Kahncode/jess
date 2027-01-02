@@ -20,6 +20,7 @@ from jess.commands.series import clock
 from jess.commands.settings import ChangeSettings
 from jess.commands.trips.commands import ChangeTrip, RemoveTrip, TripView
 from jess.commands.trips.placing import hold, judge_places
+from jess.commands.trips.ticks import SetWait
 from jess.commands.trips.waiting import WAITS, AnswerWaits, HoldTasks, Judged
 from jess.db.database import Database
 from jess.db.models import Decision, Item, PlannedBlock
@@ -99,6 +100,22 @@ async def test_what_is_in_your_city_waits_unless_you_untick_it(you: Traveller) -
     assert len(await judge(you)) == 1
     await desk.replan()
     assert (await day_of(desk, "Pick up the keys")).day == 25
+
+
+async def test_a_task_unticked_on_the_trips_page_is_planned_there_and_ticked_again_waits(you: Traveller) -> None:
+    desk = you.planning
+    trip = await a_trip_with_keys(you)
+    await judge(you)
+    keys = desk.ids["Pick up the keys"]
+
+    await desk.run(SetWait(trip_id=trip.id, item_id=keys, waits=False))
+    await desk.replan()
+    assert (await day_of(desk, "Pick up the keys")).day == 25
+    # Nothing is left to ask
+    assert [each.state for each in await judge(you)] == ["expired"]
+
+    await desk.run(SetWait(trip_id=trip.id, item_id=keys, waits=True))
+    assert "Pick up the keys" not in await desk.blocks()
 
 
 async def test_a_trip_that_is_off_gives_back_what_waited(you: Traveller) -> None:

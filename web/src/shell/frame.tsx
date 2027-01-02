@@ -21,7 +21,7 @@ import { AddPanel } from "@/shell/adding/panel";
 import { AddingProvider } from "@/shell/adding/provider";
 import { AnswersProvider } from "@/shell/answers";
 import { ChatsProvider } from "@/shell/chats";
-import { useDeviceNameReport, useDeviceReport, useKeepHere } from "@/shell/device";
+import { useDeviceNameReport, useDeviceReport, useDeviceZone, useKeepHere } from "@/shell/device";
 import { FormatContext } from "@/shell/format";
 import { resolveKeys } from "@/shell/keys";
 import { AskBar } from "@/shell/jess-bar";
@@ -159,7 +159,8 @@ export function AppFrame() {
   useSetupNews();
 
   const region = settings?.region_override;
-  const format = useMemo(() => new Formatter(formatLocale(region)), [region]);
+  const zone = useDeviceZone();
+  const format = useMemo(() => new Formatter(formatLocale(region), zone), [region, zone]);
   const shortcuts = settings?.shortcuts;
   const keys = useMemo(() => resolveKeys(shortcuts ?? {}), [shortcuts]);
 

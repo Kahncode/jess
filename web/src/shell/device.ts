@@ -3,7 +3,7 @@
 // only when it differs from what the server knows. Its notifications are kept working then too.
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
 import { withKey } from "@/lib/api";
@@ -21,6 +21,19 @@ function onEachOpening(report: () => void): () => void {
   return () => {
     document.removeEventListener("visibilitychange", onVisible);
   };
+}
+
+/** The device's time zone, read again each time the app comes back into view: after a flight, today is there. */
+export function useDeviceZone(): string {
+  const [zone, setZone] = useState(deviceTimeZone);
+  useEffect(
+    () =>
+      onEachOpening(() => {
+        setZone(deviceTimeZone());
+      }),
+    [],
+  );
+  return zone;
 }
 
 export function useDeviceReport(settings: Schemas["SettingsView"] | undefined) {

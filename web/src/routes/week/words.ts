@@ -5,6 +5,7 @@ import type { Formatter } from "@/lib/format";
 import { length } from "@/routes/projects/words";
 import type { Problem } from "@/routes/settings/account-words";
 import { daysOf, type Entry, timesOf } from "./arrange";
+import { bandName } from "@/routes/trips/words";
 import { addDays, type Calendar } from "./data";
 
 /** How you go. */
@@ -20,16 +21,23 @@ export const MODE: Record<Schemas["TravelMode"], string> = {
 export const spareOf = (minutes: number) =>
   minutes > 0 ? `${length(minutes)} spare` : "No time spare";
 
+const OFF = { time_off: "Time off", holiday: "Public holiday" } as const;
+
 /** One without a title, as a calendar shared as free or busy gives them. */
 export function nameOf(entry: Entry): string {
   if (entry.kind === "jess") return entry.block.title;
   if (entry.kind === "ghost") return entry.ghost.title;
+  if (entry.kind === "away") return bandName(entry.away);
+  if (entry.kind === "off")
+    return [OFF[entry.off.why], entry.off.title.trim()].filter(Boolean).join(", ");
   if (entry.kind === "travel") return entry.trip.mode ? MODE[entry.trip.mode] : "Travel";
   return entry.event.title.trim() || (entry.event.busy ? "Busy" : "No title");
 }
 
+const NOON = 12 * 60;
+
 /** "Thursday 17/12", for a day given as YYYY-MM-DD. */
-export const dayName = (format: Formatter, day: string) => format.longDay(`${day}T12:00:00`);
+export const dayName = (format: Formatter, day: string) => format.longDay(format.moment(day, NOON));
 
 /** On its day: "09:00 to 10:00", "All day". */
 export function hoursOf(entry: Entry, format: Formatter): string {
@@ -44,6 +52,7 @@ export function whenOf(entry: Entry, format: Formatter): string {
   const times = timesOf(entry);
   if (first === last) return `${from}, ${times ? hoursOf(entry, format) : "all day"}`;
   if (!times) return `${from} to ${to}`;
+  if (entry.kind === "off") return `${from} to ${to}`;
   const end = `${dayName(format, format.dayKey(times.ends))} ${format.time(times.ends)}`;
   return `${from} ${format.time(times.starts)} to ${end}`;
 }
@@ -60,7 +69,7 @@ export function weekName(format: Formatter, first: string, thisWeek: string): st
   if (first === thisWeek) return "This week";
   if (first === addDays(thisWeek, 7)) return "Next week";
   if (first === addDays(thisWeek, -7)) return "Last week";
-  return `Week of ${format.date(`${first}T12:00:00`)}`;
+  return `Week of ${format.date(format.moment(first, NOON))}`;
 }
 
 /** The calendars of one account that can't be read, or some of them, and why. */

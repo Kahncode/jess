@@ -3,7 +3,7 @@
 // region. ESLint refuses `Intl` and `toLocale…String` anywhere else (eslint.config.js). The words around them ("Today",
 // "min ago") are Jess's, in English; the order of day and month, the clock and the currency's place follow the locale.
 
-import { clockMinutes } from "@/lib/time-zones";
+import { cityOf, momentOf, type Turn, type Writer, writerOf } from "@/lib/time-zones";
 
 /** The locale formats follow: `en-<region>` with the override, else the browser's language. */
 export function formatLocale(regionOverride?: string | null): string {
@@ -25,55 +25,35 @@ interface WeekInfo {
 export class Formatter {
   readonly locale: string;
   readonly timeZone: string | undefined;
-  private readonly dayKeys: Intl.DateTimeFormat;
-  private readonly times: Intl.DateTimeFormat;
-  private readonly dates: Intl.DateTimeFormat;
-  private readonly monthDays: Intl.DateTimeFormat;
-  private readonly listDays: Intl.DateTimeFormat;
-  private readonly weekdays: Intl.DateTimeFormat;
-  private readonly longDays: Intl.DateTimeFormat;
-  private readonly clocks: Intl.DateTimeFormat;
+  /** The other zones you are in later, one after the other: each moment is written by the clock there. */
+  readonly turns: readonly Turn[];
+  private readonly dayKeys: Writer;
+  private readonly times: Writer;
+  private readonly dates: Writer;
+  private readonly monthDays: Writer;
+  private readonly listDays: Writer;
+  private readonly weekdays: Writer;
+  private readonly longDays: Writer;
+  private readonly clocks: Writer;
 
   /** `timeZone`: the device's when left out. */
-  constructor(locale: string, timeZone?: string) {
+  constructor(locale: string, timeZone?: string, turns: readonly Turn[] = []) {
     this.locale = locale;
     this.timeZone = timeZone;
-    const zone = timeZone ? { timeZone } : {};
+    this.turns = turns;
+    const writer = (options: Intl.DateTimeFormatOptions, of = locale) =>
+      writerOf(of, options, timeZone, turns);
+    const two = { day: "2-digit", month: "2-digit" } as const;
     // A calendar day in the time zone, to compare days: never shown
-    this.dayKeys = new Intl.DateTimeFormat("en-CA", {
-      ...zone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-    this.times = new Intl.DateTimeFormat(locale, { ...zone, hour: "2-digit", minute: "2-digit" });
-    this.dates = new Intl.DateTimeFormat(locale, {
-      ...zone,
-      day: "2-digit",
-      month: "2-digit",
-      year: "2-digit",
-    });
-    this.monthDays = new Intl.DateTimeFormat(locale, { ...zone, day: "2-digit", month: "2-digit" });
-    this.listDays = new Intl.DateTimeFormat(locale, {
-      ...zone,
-      weekday: "short",
-      day: "2-digit",
-      month: "2-digit",
-    });
-    this.weekdays = new Intl.DateTimeFormat(locale, { ...zone, weekday: "long" });
-    this.longDays = new Intl.DateTimeFormat(locale, {
-      ...zone,
-      weekday: "long",
-      day: "2-digit",
-      month: "2-digit",
-    });
+    this.dayKeys = writer({ year: "numeric", ...two }, "en-CA");
+    this.times = writer({ hour: "2-digit", minute: "2-digit" });
+    this.dates = writer({ ...two, year: "2-digit" });
+    this.monthDays = writer(two);
+    this.listDays = writer({ weekday: "short", ...two });
+    this.weekdays = writer({ weekday: "long" });
+    this.longDays = writer({ weekday: "long", ...two });
     // The hour and minute a clock there shows, to place an event on a day: never shown
-    this.clocks = new Intl.DateTimeFormat("en-GB", {
-      ...zone,
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
+    this.clocks = writer({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "en-GB");
   }
 
   /** 09:00, or 9:00 AM. */
@@ -171,12 +151,7 @@ export class Formatter {
    * An hour the clocks skip is the one after it.
    */
   moment(day: string, minutes: number): Date {
-    const shown = Date.parse(`${day}T00:00:00Z`) + minutes * MINUTE;
-    const zone = this.timeZone ?? deviceTimeZone();
-    const ahead = (at: number) => clockMinutes(zone, new Date(at)) * MINUTE - at;
-    const found = ahead(shown - ahead(shown));
-    // Only in a skipped hour do they differ: the clocks were less ahead before it, which lands after it
-    return new Date(shown - Math.min(found, ahead(shown - found)));
+    return new Date(momentOf(this.timeZone ?? deviceTimeZone(), this.turns, day, minutes));
   }
 
   /** A time zone by its name and a city in it: "Central European Time (Paris)". */
@@ -186,7 +161,7 @@ export class Formatter {
       timeZoneName: "longGeneric",
     }).formatToParts(at);
     const name = parts.find((part) => part.type === "timeZoneName")?.value ?? zone;
-    const city = (zone.split("/").at(-1) ?? zone).replaceAll("_", " ");
+    const city = cityOf(zone);
     return name === zone || name.includes(city) ? name : `${name} (${city})`;
   }
 

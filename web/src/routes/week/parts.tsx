@@ -60,7 +60,7 @@ export function TitleBar({
 }) {
   const format = useFormat();
   const { first, week, weekOfToday } = shown;
-  const date = (day: string) => format.date(`${day}T12:00:00`);
+  const date = (day: string) => format.date(format.moment(day, 12 * 60));
   return (
     <div className="p-titlebar">
       <h1 aria-live="polite">{weekName(format, first, weekOfToday)}</h1>

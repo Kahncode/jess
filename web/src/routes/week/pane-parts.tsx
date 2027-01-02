@@ -9,13 +9,16 @@ import { nameOf, whenOf } from "./words";
 export const DETAILS_ID = "week-details";
 
 export function Head({ entry }: { entry: Entry }) {
-  const format = useFormat();
+  return <PaneTitle entry={entry} when={whenOf(entry, useFormat())} />;
+}
+
+export function PaneTitle({ entry, when }: { entry: Entry; when: string }) {
   return (
     <div>
       <h2 className="p-panetitle" id={DETAILS_ID} tabIndex={-1}>
         {nameOf(entry)}
       </h2>
-      <p className="muted num">{whenOf(entry, format)}</p>
+      <p className="muted num">{when}</p>
     </div>
   );
 }

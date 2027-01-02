@@ -158,7 +158,9 @@ function Planned({ run, result }: { run: PlanRun; result: PlanResult }) {
 
 /** "Thursday keeps to your limit", when that was asked. */
 const plannedTitle = (format: Formatter, { keep_day: day }: PlanRun) =>
-  day ? `${format.weekday(`${day}T12:00:00`)} keeps to your limit` : "Your week is planned";
+  day
+    ? `${format.weekday(format.moment(day, 12 * 60))} keeps to your limit`
+    : "Your week is planned";
 
 export function ReplannedPane({ planning }: { planning: Planning }) {
   const format = useFormat();

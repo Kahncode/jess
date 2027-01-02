@@ -90,6 +90,7 @@ async def test_off_work_plans_no_work_and_lends_its_hours_to_personal_tasks(desk
     days = (await desk.api.api.get("/api/plan/days", params={"first": "2026-12-25", "last": "2026-12-26"})).json()
     found = [[(each["space"], each["why"], each["title"]) for each in one["off"]] for one in (day, *days)]
     assert found == [said, said, []]
+    assert [len(each["event_ids"]) for each in days[0]["off"]] == [1]
 
 
 async def test_time_off_follows_its_event_and_blocks_move_out_of_its_way(desk: PlanningDesk) -> None:

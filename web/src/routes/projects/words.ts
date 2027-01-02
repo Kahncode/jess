@@ -60,7 +60,7 @@ export function takesWords(item: {
 
 /** A date with no time, YYYY-MM-DD, as the formatter writes a day. */
 export function dueDay(format: Formatter, due: string, now: Date = new Date()): string {
-  return format.day(`${due}T12:00:00`, now);
+  return format.day(format.moment(due, 12 * 60), now);
 }
 
 export interface ProgressWords {
