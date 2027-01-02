@@ -1,6 +1,6 @@
 # Keys for your other agents
 
-Claude Code, or any other agent of yours, finds, adds and updates Jess's items with a key of its own, by MCP or the API. The target: [tech §1.20](../spec/technical/01-backbone.md), [features §18b](../spec/features/07-security-and-connectors.md), [D130](../spec/decisions.md). In the API and in Settings, Connections. Migrations 0103 and 0106. How to connect one: [the guide](../guides/connecting-an-agent.md). Its screens: [front end](frontend.md).
+Claude Code, or any other agent of yours, finds, adds and updates Jess's items with a key of its own, by MCP or the API. The target: [tech §1.20](../spec/technical/01-backbone.md), [features §18b](../spec/features/07-security-and-connectors.md), [D130](../spec/decisions.md). In the API and in Settings, Connections. Migrations 0103 and 0106. How to connect one: [the guide](../guides/connecting-an-agent.md). Its screens: [front end](web-connections.md#your-other-agents).
 
 | Where | What |
 | --- | --- |
@@ -77,4 +77,4 @@ An agent says that it is at work on an item, with a link if it has one, for 60 m
 
 ## Tests
 
-`tests/test_agent_keys.py` holds the keys and what they write, `tests/test_agent_reach.py` every route and tool a key can reach, and `tests/test_agent_mcp.py` the MCP server. `tests/test_agent_talk.py` holds talking to Jess, and `tests/test_agent_talk_security.py` that it never passes for you nor learns of another space. The app's are named with [its screens](frontend.md).
+`tests/test_agent_keys.py` holds the keys and what they write, `tests/test_agent_reach.py` every route and tool a key can reach, and `tests/test_agent_mcp.py` the MCP server. `tests/test_agent_talk.py` holds talking to Jess, and `tests/test_agent_talk_security.py` that it never passes for you nor learns of another space. The app's are named with [its screens](web-connections.md#your-other-agents).

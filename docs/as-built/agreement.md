@@ -1,6 +1,6 @@
 # How to work with me
 
-What you write for Jess to read (features §6, §16b; tech §2.6, §4.5; D106, D112; migrations 0043 and 0053), and the strict line of it that can become a scheduling rule. Part of the [backend](backend.md); its page is in the [front end](frontend.md). `jess/commands/agreement/`.
+What you write for Jess to read (features §6, §16b; tech §2.6, §4.5; D106, D112; migrations 0043 and 0053), and the strict line of it that can become a scheduling rule. Part of the [backend](backend.md); its page is in the [front end](web-settings.md#how-to-work-with-me). `jess/commands/agreement/`.
 
 - **The pages** (`working.py`, tables `agreement_docs` and `agreement_revisions`): `GET`/`PUT /api/agreement/working`. One page for you and optionally one per space, each with two texts, working together and how to judge your tasks. Yours starts with a default text (`texts.py`), which is only written once you save. A space's with both texts empty counts for nothing, and removing a space removes its page.
 - **The soul file** (`soul.py`): `GET`/`PUT /api/agreement/soul`, how you want Jess to talk, empty until you write one.

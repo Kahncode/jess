@@ -3,7 +3,7 @@ The fake OpenRouter over HTTP, for the end-to-end tests' stack (tests/e2e/compos
 
 `python -m tests.fake_openrouter_server [--host HOST] [--port PORT]`. It answers for OpenRouter's host, as `secrets`
 reaches it (`jess_secrets.elsewhere`). Under any other host is `/control`, where a test says what the models say and
-hear next (docs/guides/frontend.md, End-to-end journeys). A call nothing was said for is refused, so that no journey
+hear next (docs/guides/end-to-end.md). A call nothing was said for is refused, so that no journey
 passes on it.
 """
 

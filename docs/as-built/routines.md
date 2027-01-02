@@ -1,6 +1,6 @@
 # Routines
 
-The routines made of parts, whose parts, order, days and time are yours ([features §10](../spec/features/05-routines-and-daily-work.md); `jess/commands/routines/`, `jess/chat/routines.py`, `jess/tools/routines.py`, `jess/api/routines.py`), changed on [its page in Automations](frontend.md). The parts built in are those of [the morning brief and the evening wrap](brief-and-wrap.md), of the [weekly review](weekly-review.md) and of the [goals review](goals-review.md). Tests use parts of their own (`tests/routine_desk.py`).
+The routines made of parts, whose parts, order, days and time are yours ([features §10](../spec/features/05-routines-and-daily-work.md); `jess/commands/routines/`, `jess/chat/routines.py`, `jess/tools/routines.py`, `jess/api/routines.py`), changed on [its page in Automations](web-brain.md#a-routines-page). The parts built in are those of [the morning brief and the evening wrap](brief-and-wrap.md), of the [weekly review](weekly-review.md) and of the [goals review](goals-review.md). Tests use parts of their own (`tests/routine_desk.py`).
 
 ## A routine and its parts
 
@@ -22,7 +22,7 @@ The routines made of parts, whose parts, order, days and time are yours ([featur
 
 `schedule.py` works it out from your windows, each time it is asked; a day is one where you are.
 
-- **Follows your hours:** the start of the day's first window, the end of work, two hours before the last work window of the week ends, or the start of work on [the first work day of a quarter's last week](goals-review.md#which-quarter-and-when). A window is for work when its `work` says so: Work and Deep work, to start with, and any you turn "This is work" on for, in [the windows editor](frontend.md). A day, or a week, without a work window ends with its last window. One without any window has no such time, so nothing runs.
+- **Follows your hours:** the start of the day's first window, the end of work, two hours before the last work window of the week ends, or the start of work on [the first work day of a quarter's last week](goals-review.md#which-quarter-and-when). A window is for work when its `work` says so: Work and Deep work, to start with, and any you turn "This is work" on for, in [the windows editor](web-plan.md#the-windows-editor). A day, or a week, without a work window ends with its last window. One without any window has no such time, so nothing runs.
 - **At a time you set,** on days of the week, or on the first of those days in each month, or in the last week of each quarter.
 - **When something happens:** see below. It then has no next time, and Automations lists it under "When something happens", with what starts it in words.
 - **Its next wake moves** in the same change set that changed your windows, your time zone, [a trip](trips.md) or the routine, an undo included (`following.py`, by `follow_tables` in `jess/commands/followers.py`). A time you moved by hand stays, one you skipped stays skipped, and one that ran today, this week or for this quarter, doesn't run again in it.
@@ -81,6 +81,6 @@ A routine is a check-in: its next time is what [a decision waits for](notificati
 
 `tests/test_routines.py` (a run, without a model, undo, every part off, a try, the next wake, the card), `tests/test_routine_schedule.py` (when it is next), `tests/test_routine_pages.py` (the marked parts, the copies, a chat after a restart), `tests/test_routine_chain.py` (scripts, skills, what each part is given, and a part whose script broke), `tests/test_routine_events.py` (each event, once, after an outage, a pause), `tests/test_routine_asked.py` (the card, the first run, an event that gives orders), `tests/test_routine_security.py` (someone else's words in a part), `tests/test_run_grants.py` and `tests/test_run_table.py` (no run changes a routine).
 
-What the brief, the wrap and the weekly review showed has [its screens](frontend.md), and [a routine's page](frontend.md) makes and changes one by hand, from any part and any start but an answer to one email and a task that gets a status other than done, which are asked for in a chat.
+What the brief, the wrap and the weekly review showed has [its screens](web-today.md), and [a routine's page](web-brain.md#a-routines-page) makes and changes one by hand, from any part and any start but an answer to one email and a task that gets a status other than done, which are asked for in a chat.
 
 **Not yet:** the screen of what any other routine showed.

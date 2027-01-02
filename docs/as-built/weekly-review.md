@@ -45,6 +45,6 @@ As long as the routine's `length_min` says, 30 unless you change it. An event in
 
 `tests/test_weekly_review.py`, `tests/test_weekly_review_goals.py`, `tests/test_shipped_review.py` and `tests/test_review_time.py`, at the times a test says (`tests/review_desk.py`).
 
-Its page is [the web app's](frontend.md), at `/review`.
+Its page is [the web app's](web-today.md#the-weekly-review), at `/review`.
 
 **Not yet:** a screen of their own for your other goals (M16): they are shown as rows.

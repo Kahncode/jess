@@ -20,6 +20,6 @@ Items chosen for a week, apart from their due date (features §7, tech §3.5, D8
 - **A new week:** this week's suggestions come first, all ticked, each with the week it would be ("2nd week"). Keep the ticked ones chooses them and stops suggesting the others. A coming week shows none, as this week's may still be done. A past week is only read: nothing is added or taken out.
 - **Do it this week**, in the More menu of an open task or project, or Not this week when it is chosen (`this-week.ts`).
 - **Offline** or when Jess doesn't answer, it says the objectives can't be read; what was read before stays, with its time.
-- **What didn't fit** says why and offers its ways out on the objective's pane, as in [the calendar](frontend.md).
+- **What didn't fit** says why and offers its ways out on the objective's pane, as in [the calendar](web-plan.md#the-plan-on-the-week).
 - **At the [weekly review](weekly-review.md),** last week's are looked back on and the next ones settled.
 - **Tests:** `objectives.test.tsx`, `words.test.ts`.
