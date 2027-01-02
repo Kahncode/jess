@@ -15,7 +15,7 @@ import { KIND_WORD } from "@/routes/projects/page/more";
 import { Field } from "@/routes/projects/page/panels";
 import { useFinish } from "@/routes/projects/use-finish";
 import { canHappenQuery } from "@/routes/projects/when/data";
-import { length } from "@/routes/projects/words";
+import { length, takesWords } from "@/routes/projects/words";
 import { useItemOnScreen } from "@/shell/chats-context";
 import { useFormat } from "@/shell/format";
 import { useShortcut } from "@/shell/shortcut-registry";
@@ -201,6 +201,7 @@ export function BlockPane({ entry, clash, now, quiet, phone, moving }: BlockPane
   const finish = useFinish();
   useItemOnScreen(block.item_id);
   const minutes = minutesOf(block);
+  const whole = item && minutes === (item.planned_min ?? item.estimate_min);
   const { refused } = moving;
   return (
     <div className="p-main">
@@ -234,7 +235,8 @@ export function BlockPane({ entry, clash, now, quiet, phone, moving }: BlockPane
       <Facts
         facts={[
           ["Project", item?.parent?.title],
-          ["Takes", minutes === null ? null : length(minutes)],
+          // Its length is the task's, unless the task is cut in several
+          ["Takes", minutes === null ? null : whole ? takesWords(item) : length(minutes)],
         ]}
       />
     </div>

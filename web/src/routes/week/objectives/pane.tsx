@@ -13,7 +13,7 @@ import { FinishQuestion } from "@/routes/projects/page/finish-question";
 import { KIND_WORD } from "@/routes/projects/page/more";
 import { AddUnder, Child } from "@/routes/projects/page/tasks";
 import { OPEN } from "@/routes/projects/search";
-import { dueDay } from "@/routes/projects/words";
+import { dueDay, takesWords } from "@/routes/projects/words";
 import { useFormat } from "@/shell/format";
 import { LeftOne } from "../plan/left-out";
 import type { Objective } from "./data";
@@ -61,14 +61,17 @@ function Buttons({ objective, week }: PaneProps) {
   );
 }
 
-function Facts({ objective, week }: PaneProps) {
+function Facts({ objective, week, task }: PaneProps & { task: Detail | undefined }) {
   const format = useFormat();
   const { item, parent } = objective;
   const due = dueOf(item);
   const facts: [string, ReactNode][] = [
     [objective.state === "done" ? "Done" : "Planned", whenOf(format, objective, week.now)],
     ["Due", due && dueDay(format, due, week.now)],
-    ["Takes", takesOf(item)],
+    [
+      "Takes",
+      (task && !item.progress?.estimate_total_min ? takesWords(task) : null) ?? takesOf(item),
+    ],
     [
       "Part of",
       parent && (
@@ -188,7 +191,7 @@ export function ObjectivePane({ objective, week }: PaneProps) {
       )}
       {failed && <Warning>{failed}</Warning>}
       {!week.isDone(objective) && !week.over && <LeftOne itemId={id} />}
-      <Facts objective={objective} week={week} />
+      <Facts objective={objective} week={week} task={item} />
       {item && !week.isDone(objective) && <Tasks objective={objective} week={week} item={item} />}
     </div>
   );
