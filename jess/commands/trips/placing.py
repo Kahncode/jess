@@ -31,7 +31,7 @@ from jess.commands.travel.rules import read_travel_rules
 from jess.commands.travel.stops import places_of
 from jess.commands.travel.times import PASSING, Unknown
 from jess.commands.travel.writing import KNOWN, Known, ways_of
-from jess.commands.trips.waiting import HoldTasks, Judged, waits_card
+from jess.commands.trips.waiting import HoldTasks, Judged, is_outdated, waits_card
 from jess.db.item_models import Item
 from jess.db.models import Change, ChangeSet
 from jess.db.time_models import Run
@@ -136,9 +136,10 @@ async def judge_places(session: AsyncSession, client: SecretsClient, known: Know
 
 
 async def hold(session: AsyncSession, trip_id: UUID, judged: Sequence[Judged]) -> int:
-    """And ask, when more wait than the card says. How many wait now that didn't."""
+    """And ask, when more wait, or others than the open card says. How many wait now that didn't."""
     new = (await execute(session, HoldTasks(trip_id=trip_id, judged=tuple(judged)), actor=Actor.JESS)).value
-    if new and (card := await waits_card(session, trip_id)) is not None:
+    card = await waits_card(session, trip_id)
+    if card is not None and (new or await is_outdated(session, card)):
         await execute(session, card, actor=Actor.JESS)
     return new
 

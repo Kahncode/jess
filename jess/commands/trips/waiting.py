@@ -13,15 +13,17 @@ from typing import Any, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.beside import LabelFor, WaitsBeside
+from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
-from jess.commands.decisions.views import DecisionView
+from jess.commands.decisions.views import DecisionState, DecisionView
+from jess.commands.followers import follow_tables
 from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.items.create import example_item
 from jess.commands.items.projects import project_of
@@ -32,7 +34,7 @@ from jess.commands.trips.cards import in_title
 from jess.commands.trips.commands import TripView, example_trip, get_trip
 from jess.commands.zones import zone_or_utc
 from jess.db.models import Decision, Item, Space
-from jess.db.trip_models import TripItem
+from jess.db.trip_models import Trip, TripItem
 from jess.db.user import require_user
 
 WAITS = "trips.waits"
@@ -123,7 +125,11 @@ async def _about(session: AsyncSession, decision_id: UUID) -> _About:
 
 
 class AnswerWaits(Command[None]):
-    """Your answer on those a card lists: those you left out are planned on the trip, and the others wait."""
+    """
+    Your answer on those a card lists: those you left out are planned on the trip, and the others wait.
+
+    One that no longer waits isn't shown, so you said nothing of it.
+    """
 
     command = "trips.answer_waits"
     only_yours = True
@@ -137,12 +143,13 @@ class AnswerWaits(Command[None]):
 
         about, row = await _about(session, self.decision_id), TripItem
         trip = await get_trip(session, about.trip_id, lock=True)
-        freed = sorted(set(about.listed) & set(self.left_out)) if self.confirmed else list(about.listed)
-        answered = update(row).where(row.trip_id == trip.id, row.item_id.in_(about.listed))
+        shown = {each.id for each in await _waiting(session, trip.id)} & set(about.listed)
+        freed = sorted(shown & set(self.left_out) if self.confirmed else shown)
+        answered = update(row).where(row.trip_id == trip.id, row.item_id.in_(shown))
         await session.execute(answered.values(yours=True, waits=row.item_id.not_in(freed)))
         for item_id in freed:
             await note_new(session, item_id)
-        left = len(about.listed) - len(freed)
+        left = len(shown) - len(freed)
         return Done(f"{_tasks(left) if left else 'Nothing waits'} until you're back from {trip.place}", None)
 
     @classmethod
@@ -208,3 +215,26 @@ async def waits_card(session: AsyncSession, trip_id: UUID) -> RaiseDecision | No
         expires_at=trip.ends_at,
         about={"trip_id": str(trip.id), "listed": [str(each) for each in ids]},
     )
+
+
+async def is_outdated(session: AsyncSession, card: RaiseDecision) -> bool:
+    """Whether the open card for the trip lists others than this one. False: none is open."""
+    query = select(Decision.material).where(Decision.matter_key == card.matter_key)
+    asked = (await session.execute(query.where(Decision.state == DecisionState.OPEN))).scalar_one_or_none()
+    return asked is not None and asked != card.material
+
+
+async def _close_over(session: AsyncSession) -> None:
+    """The cards of a trip that is gone or over, or on which nothing waits any more."""
+    query = select(Decision).where(Decision.kind == WAITS, Decision.state == DecisionState.OPEN).order_by(Decision.id)
+    for card in (await session.execute(query.with_for_update())).scalars().all():
+        trip_id = _About.model_validate(card.about).trip_id
+        on = select(Trip.id).where(Trip.id == trip_id, or_(Trip.ends_at.is_(None), Trip.ends_at > clock.now()))
+        if (await session.execute(on)).first() and await _waiting(session, trip_id, yours=False):
+            continue
+        # Never a no: it is no longer a question. Asked again if they wait after all
+        await close(session, card, DecisionState.EXPIRED, None)
+        await session.execute(update(Decision).where(Decision.id == card.id).values(material=""))
+
+
+follow_tables({"trips", "trip_items"}, _close_over)

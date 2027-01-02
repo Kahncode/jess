@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -18,14 +19,16 @@ from jess.commands.scheduling.rules import AddRule
 from jess.commands.series import clock
 from jess.commands.settings import ChangeSettings
 from jess.commands.trips.commands import RemoveTrip, TripView
-from jess.commands.trips.placing import judge_places
-from jess.commands.trips.waiting import WAITS, AnswerWaits
+from jess.commands.trips.placing import hold, judge_places
+from jess.commands.trips.waiting import WAITS, AnswerWaits, HoldTasks, Judged
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.database import Database
 from jess.db.models import Decision, Item, PlannedBlock
+from jess.db.trip_models import TripItem
 from jess.settings import JessSettings
+from tests.fake_google.maps_api import HOME
 from tests.planning_desk import BRUSSELS, PlanningDesk, a_trip, at
-from tests.traveller import Traveller, traveller
+from tests.traveller import CLINIC, Traveller, traveller
 
 HOTEL, TAVERN, MUSEUM = "Hotel Example, Rua Um 1", "Tavern Example, Rua Dois 2", "Museum Example, Rua Tres 3"
 
@@ -108,13 +111,55 @@ async def test_a_trip_that_is_off_gives_back_what_waited(you: Traveller) -> None
     await judge(you)
     async with desk.work.transaction() as session:
         off = await execute(session, RemoveTrip(trip_id=trip.id), actor=Actor.YOU)
+    assert [each.state for each in await desk.desk.rows(Decision) if each.kind == WAITS] == ["expired"]
     await desk.replan()
     assert (await day_of(desk, "Pick up the keys")).day == 25
 
     assert off.change_set_id is not None
     assert (await desk.desk.undo(off.change_set_id)).status_code == 200
+    assert [each.state for each in await desk.desk.rows(Decision) if each.kind == WAITS] == ["open"]
     await desk.replan()
     assert await day_of(desk, "Pick up the keys") >= at(29, 0)
+
+
+async def test_the_card_is_about_what_still_waits_alone(you: Traveller) -> None:
+    desk, titles = you.planning, ("Pick up the keys", "Collect the parcel", "Return the drill")
+    for title in titles:
+        await desk.task(title, 60)
+        await you.place(title, 50.86)
+    # With no end, no card expires, whatever the database's clock says
+    trip = await desk.run(a_trip(at(25, 8), None))
+    keys, parcel, drill = (desk.ids[title] for title in titles)
+    [card] = await judge(you)
+    assert card.about is not None
+    assert set(card.about["listed"]) == {str(keys), str(parcel), str(drill)}
+
+    await you.place("Far away", 48.0, of="Collect the parcel")
+    [card] = await judge(you)
+    assert (card.state, card.payload["title"]) == ("open", "2 tasks wait until you're back from Lisbon")
+
+    # Judged anew while you answer: you said nothing of it
+    await desk.run(HoldTasks(trip_id=trip.id, judged=(Judged(item_id=drill, waits=False),)))
+    await desk.run(AnswerWaits(decision_id=card.id, confirmed=True))
+    rows = {row.item_id: (row.waits, row.yours) for row in await desk.desk.rows(TripItem)}
+    assert rows == {keys: (True, True), parcel: (False, False), drill: (False, False)}
+
+
+async def test_a_card_closes_when_nothing_waits_and_asks_again_when_it_does(you: Traveller) -> None:
+    desk = you.planning
+    keys = await desk.task("Pick up the keys", 60)
+    await you.place("Pick up the keys", 50.86)
+    trip = await desk.run(a_trip(at(25, 8), None))
+    [card] = await judge(you)
+
+    await you.place("Far away", 48.0, of="Pick up the keys")
+    assert [each.state for each in await judge(you)] == ["expired"]
+
+    async with desk.work.transaction() as session:
+        await hold(session, trip.id, [Judged(item_id=keys, waits=True)])
+    cards = [each for each in await desk.desk.rows(Decision) if each.kind == WAITS]
+    assert {each.id: each.state for each in cards if each.id == card.id} == {card.id: "expired"}
+    assert [each.state for each in cards if each.id != card.id] == ["open"]
 
 
 async def test_what_is_due_on_the_trip_is_offered_before_it(you: Traveller) -> None:
@@ -182,13 +227,27 @@ async def test_on_a_trip_the_way_is_from_where_you_stay_on_foot_or_by_public_tra
     assert {(HOTEL, TAVERN), (TAVERN, HOTEL)} <= ends
 
 
-async def test_a_flight_has_its_way_from_where_you_are_and_none_back(you: Traveller) -> None:
+@pytest.mark.parametrize(
+    ("meeting", "ways"),
+    [
+        (None, [("home", "airport", "transit")]),
+        # Close to the flight: straight on to it
+        (9, [("home", "clinic", "bike"), ("clinic", "airport", "transit")]),
+        # Time for home in between, where your bike goes back
+        (6, [("home", "clinic", "bike"), ("clinic", "home", "bike"), ("home", "airport", "transit")]),
+    ],
+)
+async def test_a_flight_has_its_way_from_where_you_are_and_none_back(
+    you: Traveller, meeting: int | None, ways: list[tuple[str, str, str]]
+) -> None:
     desk = you.planning
     airport, other = "Airport Example, Piste 1", "Other Airport, Pista 2"
     for ref, words, latitude in (("hotel", HOTEL, 38.70), ("airport", airport, 50.90), ("other", other, 38.75)):
         name, street = words.split(", ")
         you.put(ref, name, street, latitude)
-    you.meet("Out", at(25, 10), airport, 120)
+    if meeting is not None:
+        you.meet("Checkup", at(25, meeting))
+    you.meet("Out", at(25, 10, 30), airport, 120)
     you.meet("In", at(28, 18), other, 120)
     await desk.desk.copy.sync(desk.now)
     rows = {row.title: row for row in await desk.desk.rows(CalendarEventRow)}
@@ -197,15 +256,18 @@ async def test_a_flight_has_its_way_from_where_you_are_and_none_back(you: Travel
         | {"starts_at": rows[name].starts_at, "ends_at": rows[name].ends_at}
         for name, part in (("Out", "goes"), ("In", "returns"))
     ]
-    await desk.run(a_trip(at(25, 10), at(28, 20), base_address=HOTEL, events=events))
+    await desk.run(a_trip(at(25, 10, 30), at(28, 20), base_address=HOTEL, events=events))
 
     await you.sync()
 
-    assert {(row.origin.split(",")[0], row.destination) for row in await you.rows() if row.origin} == {
-        ("12 Example Street", airport),
-        ("Hotel Example", other),
-    }
-    assert {name for name, _, _ in you.travel()} == {"Travel by public transport"}
+    names = {HOME: "home", CLINIC: "clinic", airport: "airport", HOTEL: "hotel", other: "other"}
+    rows = sorted((row for row in await you.rows() if row.starts_at), key=lambda row: row.starts_at or desk.now)
+    assert [(names[row.origin or ""], names[row.destination or ""], row.mode) for row in rows] == [
+        *ways,
+        ("hotel", "other", "transit"),
+    ]
+    times = [(starts_at, ends_at) for _, starts_at, ends_at in you.travel()]
+    assert all(one[1] <= after[0] for one, after in pairwise(times))
 
 
 async def test_a_trip_goes_under_the_project_you_have_for_it_or_a_new_one_with_its_days(you: Traveller) -> None:

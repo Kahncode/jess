@@ -40,7 +40,7 @@ def at(day: int, hour: int, minute: int = 0) -> datetime:
     return datetime(2026, 12, day, hour, minute, tzinfo=BRUSSELS)
 
 
-def a_trip(starts_at: datetime, ends_at: datetime, **more: Any) -> AddTrip:  # noqa: ANN401
+def a_trip(starts_at: datetime, ends_at: datetime | None, **more: Any) -> AddTrip:  # noqa: ANN401
     """To Lisbon, in home's time, so that every hour of a test is home's."""
     given = {"place": "Lisbon", "time_zone": "Europe/Lisbon", "home_time": True}
     return AddTrip.model_validate(given | {"starts_at": starts_at, "ends_at": ends_at} | more)

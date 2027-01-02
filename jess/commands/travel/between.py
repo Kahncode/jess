@@ -38,12 +38,6 @@ class Between:
     during: bool = False
 
     @property
-    def stay(self) -> Stay | None:
-        """Both are from the same one."""
-        stop = self.after or self.before
-        return stop.stay if stop else None
-
-    @property
     def keys(self) -> tuple[Key, ...]:
         """The way back from the first, and the way to the second, whether or not each needs a block."""
         back = [(self.before.anchor, Way.BACK)] if self.before else []
@@ -60,8 +54,10 @@ class Between:
 def betweens_of(stops: Iterable[Stop], zone: ZoneInfo) -> list[Between]:
     """In order. A day is the one it begins on, where you are. The day you leave has two: from home, and from there."""
     days: dict[tuple[date, Stay | None], list[Stop]] = defaultdict(list)
+    # What you leave by is from home, as what comes before it that day: only the ways around differ
     for stop in sorted(stops, key=lambda each: (each.starts_at, each.ends_at, str(each.anchor))):
-        days[stop.starts_at.astimezone(zone).date(), stop.stay].append(stop)
+        base = None if stop.stay is None or stop.stay.at_home else stop.stay
+        days[stop.starts_at.astimezone(zone).date(), base].append(stop)
     found = []
     for day in days.values():
         last: Stop | None = None
@@ -90,8 +86,8 @@ class Around:
         for stop in (between.before, between.after):
             if stop is not None:
                 said += [stop.anchor, stop.place, stop.goes_in]
+                said += [stop.stay] if stop.stay else []
         said += [between.before and between.before.ends_at.timestamp()]
         said += [between.after and between.after.starts_at.timestamp()]
         said += [asked.get(key) for key in between.keys]
-        said += [between.stay] if between.stay else []
         return hashlib.sha256(repr(said).encode()).hexdigest()

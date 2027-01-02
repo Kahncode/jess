@@ -71,14 +71,14 @@ A task that can only be done at home isn't planned during the trip. From four we
 2. **The others,** in one typed call for the trip (`wait_run.py`, run `trips.wait_run`), up to 200 of them, those due first. It is tainted, with no tool, and all it can do is have a task wait. A call that failed is tried again, three times in all. Without a key for Google Maps or a home, it reads those with a place too. One added after the call, without a place, is planned as any other.
 
 - **It holds at once** (`trips.hold`): the task's times during the trip are freed, but for one you pinned. The next plan gives it a time after the trip, or before it. One due during the trip is looked at anew right away, as a new task is: it goes before the trip, or its card says it doesn't fit.
-- **One card for a trip** (`trips.waits`) lists them, up to 100. A yes can leave out any of them (`left_out`), which are then planned on the trip, and a no leaves out all (`trips.answer_waits`). What you said is never judged again. When more wait later, the card is about those alone.
+- **One card for a trip** (`trips.waits`) lists them, up to 100. A yes can leave out any of them (`left_out`), which are then planned on the trip, and a no leaves out all (`trips.answer_waits`). What you said is never judged again. When more wait later, the card is about those alone. It is asked anew when one it lists no longer waits, a yes holds only what still waits, and it closes when nothing waits any more, or the trip is removed or over.
 - **It didn't slip:** a time that passes during the trip isn't taken for one that slipped, nor ever counted as put off.
 
 ### Getting around there
 
 - **From where you stay:** during the trip, the base address is where each day starts and ends, for the [travel blocks](scheduling.md#travel-blocks) and the plan (`jess/commands/travel/stays.py`). Without one, the way isn't known, and says so (`no_base`).
 - **On foot** up to the distance you walk, else **by public transport**, then a taxi when nothing else does (`on_a_trip`). By bike only when you said there is one. A trip by another mode you ask for stays so.
-- **A flight or a train of the trip** has its way there, from home or from where you stay, without your bike, and none back. One that follows another has none, nor has the stay itself. The way home from where you land isn't planned.
+- **A flight or a train of the trip** has its way there, from home or from where you stay, without your bike, and none back. What you go to before it that day is in the same chain: less than three hours before, you go straight from there. One that follows another has none, nor has the stay itself. The way home from where you land isn't planned.
 - **A task near where you stay,** nearer than to home, has its way from there, and is planned during the trip when it has the room.
 
 ## Not yet

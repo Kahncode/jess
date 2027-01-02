@@ -22,6 +22,8 @@ class Stay:
 
     address: str | None
     bike: bool
+    # You are at home still, and leave from there
+    at_home: bool = False
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,7 @@ class Stays:
             if event.part == "stays":
                 events[event.event_id] = None
                 continue
-            leaves = stay if event.part == "returns" else Stay(home, stay.bike)
+            leaves = stay if event.part == "returns" else Stay(home, stay.bike, at_home=True)
             events[event.event_id] = Leg(None if (event.trip_id, event.part) in seen else leaves)
             seen.add((event.trip_id, event.part))
         return cls(tuple(OnTrip(row.starts_at, row.ends_at, of[row.id]) for row in rows), events)

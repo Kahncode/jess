@@ -121,7 +121,7 @@ class Ways:
 
 async def work_out(ways: Ways, between: Between, asked: Mapping[Key, TravelMode]) -> dict[Key, Leg]:
     """A leg for each of its keys."""
-    ways, before, after = ways.on(between.stay), between.before, between.after
+    before, after = between.before, between.after
     if before is None or after is None:
         if after is None:
             return {} if before is None else {(before.anchor, Way.BACK): await _back(ways, before, asked)}
@@ -137,8 +137,8 @@ async def work_out(ways: Ways, between: Between, asked: Mapping[Key, TravelMode]
             return {back_key: back, there_key: there}
         if (why := _not_yet(back, there)) is not None:
             return {
-                back_key: replace(_leg(before.ends_at, before.place, ways.at), why=why),
-                there_key: replace(_leg(after.starts_at, ways.at, after.place), why=why),
+                back_key: replace(_leg(before.ends_at, before.place, ways.on(before.stay).at), why=why),
+                there_key: replace(_leg(after.starts_at, ways.on(after.stay).at, after.place), why=why),
             }
     there = await _there(ways, before, after, asked)
     onward = WhyUnknown.SAME_PLACE if there.why is WhyUnknown.SAME_PLACE else WhyUnknown.ONWARD
@@ -160,6 +160,7 @@ def _not_yet(back: Leg, there: Leg) -> WhyUnknown | None:
 
 async def _there(ways: Ways, before: Stop | None, stop: Stop, asked: Mapping[Key, TravelMode]) -> Leg:
     """From the place before, or home, to be there when it begins."""
+    ways = ways.on(stop.stay)
     from_ = before.place if before else None
     leg = _leg(stop.starts_at, from_ or ways.at, stop.place)
     now = ways.travel.now.replace(second=0, microsecond=0)
@@ -175,6 +176,7 @@ async def _there(ways: Ways, before: Stop | None, stop: Stop, asked: Mapping[Key
 
 
 async def _back(ways: Ways, stop: Stop, asked: Mapping[Key, TravelMode]) -> Leg:
+    ways = ways.on(stop.stay)
     leg, mode = _leg(stop.ends_at, stop.place, ways.at), asked.get((stop.anchor, Way.BACK))
     found = await _choice(ways, stop, (stop.place, None), Moment(stop.ends_at), mode, None)
     if isinstance(found, Unknown):
