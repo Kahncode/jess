@@ -9,6 +9,9 @@ import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Day, Week } from "@/components/week";
 import { useFormat } from "@/shell/format";
+import { AskedFor } from "@/routes/views/asked";
+import { ViewBar } from "@/routes/views/bar";
+import { parseView } from "@/routes/views/filter";
 import { Details } from "./details";
 import { weekProps } from "./draw";
 import { Notices } from "./notices";
@@ -26,9 +29,9 @@ import { dayName } from "./words";
 
 function useCalendar(week: WeekState) {
   const format = useFormat();
-  const { entries, days, clashes, unread, moving, planned } = week;
+  const { entries, days, clashes, unread, moving, planned, faded } = week;
   const unsure = unread.length > 0;
-  const shown = { entries, days, clashes, unsure, plan: planned.days, over: planned.over };
+  const shown = { entries, days, clashes, unsure, plan: planned.days, over: planned.over, faded };
   return {
     ...weekProps(shown, format, week.now),
     open: week.opened?.id,
@@ -67,7 +70,10 @@ function Pane({ week }: { week: WeekState }) {
       planning={planning}
       stopped={week.stopped}
       onObjectives={() => {
-        void navigate({ to: "/week", search: { tab: "objectives" } });
+        void navigate({
+          to: "/week",
+          search: (now) => ({ ...parseView({ ...now }), tab: "objectives" }),
+        });
       }}
     />
   );
@@ -89,6 +95,19 @@ function Opened({ week }: { week: WeekState }) {
   );
 }
 
+/** What the week is filtered by, and the name of the view open. */
+function Viewed({ week }: { week: WeekState }) {
+  const { view, items } = week;
+  const name = view.kept?.name ?? view.called;
+  return (
+    <>
+      {name && <h2>{name}</h2>}
+      <AskedFor view={view} />
+      <ViewBar view={view} kind="week" items={items} />
+    </>
+  );
+}
+
 /** A week to come isn't planned yet. */
 function Later({ week }: { week: WeekState }) {
   if (week.planned.planned || week.first < week.weekOfToday) return null;
@@ -107,6 +126,7 @@ function Computer({ week }: { week: WeekState }) {
         <TitleBar shown={week} tab="calendar" moves={week}>
           <Tools week={week} />
         </TitleBar>
+        <Viewed week={week} />
         <Later week={week} />
         <Week {...calendar} />
       </Swiped>
@@ -196,6 +216,7 @@ function PhoneDay({ week }: { week: WeekState }) {
     <Swiped moves={week} className="p-phone-day">
       <Tabs shown={week} tab="calendar" />
       <Strip week={week} />
+      <Viewed week={week} />
       <Notices week={week} />
       <div className="p-titlebar">
         <div className="grow">

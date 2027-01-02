@@ -9,7 +9,7 @@ import type { Detail } from "../data";
 import type { IconName } from "@/components/actions";
 import type { Choice, Entry } from "../menu";
 import type { Occurrence } from "../repeats";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import type { Finish } from "../use-finish";
 import { canSplit, type Split } from "./split";
 import { type ItemWrites, useItemWrites } from "../writes";

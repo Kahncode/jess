@@ -12,7 +12,7 @@ import type { Formatter } from "@/lib/format";
 import { useFormat } from "@/shell/format";
 import { type Detail, isGoal, type Item, itemsQuery } from "../data";
 import { addUnits } from "../repeats";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import { type ReminderWhen, useTimeWrites } from "../time-writes";
 import type { More } from "./more";
 import { Field } from "./panels";

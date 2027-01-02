@@ -56,10 +56,9 @@
 
   const legend = `<div class="row small muted p-legend"><span><i class="p-key bar"></i>Planned</span><span><i class="p-key slack"></i>Can slip this far</span><span><i class="p-key tight"></i>Nearly no room</span><span><i class="p-key waiting"></i>Waiting on someone</span><span><i class="p-mile due"></i>Due</span></div>`;
   const side = `<div class="p-unplanned" data-from="setup">${UNPLANNED.map(([n, p, note]) => `<button data-open="${n}"><span>${n}</span><span class="small muted">${p}${note ? `. ${note}` : ''}</span></button>`).join('')}</div>`;
-  const pick = names => `<span class="row p-filters" data-from="fixed">${names.map(n => `<button class="btn sm">${n}${icon('down')}</button>`).join('')}</span>`;
   const OPEN = 'Write the quote';
 
-  const desktop = () => `<div class="body full"><div class="p-split timeline"><div class="p-scroller"><div class="p-titlebar"><h1>Projects</h1>${pick(['Space', 'Project'])}<span class="grow"></span><span class="seg"><button>2 weeks</button><button aria-pressed="true">5 weeks</button><button>3 months</button></span>${Plan.viewSwitch('Timeline')}</div>
+  const desktop = () => `<div class="body full"><div class="p-split timeline"><div class="p-scroller"><div class="p-titlebar"><h1>Projects</h1><span class="grow"></span><span class="seg"><button>2 weeks</button><button aria-pressed="true">5 weeks</button><button>3 months</button></span>${Plan.viewSwitch('Timeline')}</div>${Plan.filters()}
     <div class="p-chart"><div class="p-under"><div></div><div class="rel">${bands()}<i class="p-today" style="left:${pct(TODAY)}"><span>Today</span></i></div></div>${scale()}${PROJECTS.map(chart).join('')}</div>${legend}</div>
     <div class="p-scroller p-pane"><div class="p-tabs"><button aria-pressed="true" data-tab="page">Opened</button><button aria-pressed="false" data-tab="list">No time yet, ${UNPLANNED.length}</button></div><div data-panel="page"><div class="row small p-alert" data-from="fixed"><span class="dot soon"></span><span>1 day of room before &quot;Send it&quot; is due, Tue 22/12</span></div><div data-page="${OPEN}" data-mode="pane"></div></div><div data-panel="list" hidden>${side}</div></div></div></div>`;
 
@@ -71,7 +70,7 @@
     const mark = t.done ? 'done' : t.active ? 'active' : t.waiting ? 'waiting' : t.at !== undefined ? 'mile' : '';
     return `<div class="p-step"><i class="p-node ${mark}"></i><div><a href="#item" class="${t.done ? 'muted' : ''}">${t.name}</a><br><span class="small muted num">${t.when || DATES[t.id]}${after && t.at === undefined ? `. After ${after.toLowerCase().replace(', by jess', '')}` : ''}</span>${note ? `<br>${note}` : ''}</div></div>`;
   };
-  const phone = () => `<div class="p-titlebar"><h1 class="grow">Projects</h1>${Plan.viewSwitch('Timeline')}</div><div class="row">${pick(['Space', 'Project'])}<button class="btn sm">No time yet, ${UNPLANNED.length}</button></div>${PROJECTS.map(p => `<div><h2>${p.name}</h2><div class="p-steps">${p.rows.map(t => step(t, p)).join('')}</div></div>`).join('')}`;
+  const phone = () => `<div class="p-titlebar"><h1 class="grow">Projects</h1>${Plan.viewSwitch('Timeline')}</div><div class="row">${Plan.phoneFilter()}<button class="btn sm">No time yet, ${UNPLANNED.length}</button></div>${PROJECTS.map(p => `<div><h2>${p.name}</h2><div class="p-steps">${p.rows.map(t => step(t, p)).join('')}</div></div>`).join('')}`;
 
   function ready(root) {
     const draw = Plan.pages(root, Plan.items()), onPage = root.onclick, app = root.querySelector('.app');

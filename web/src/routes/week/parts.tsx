@@ -7,6 +7,7 @@ import { type ReactNode, type TouchEvent, useRef } from "react";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Segmented } from "@/components/segmented";
+import { parseView } from "@/routes/views/filter";
 import { useFormat } from "@/shell/format";
 import { useShortcutKey } from "@/shell/shortcut-registry";
 import { objectivesQuery } from "./objectives/data";
@@ -33,10 +34,11 @@ export function Tabs({ shown, tab }: { shown: ShownWeek; tab: Tab }) {
       ]}
       value={tab}
       onChange={(id) => {
-        const search = {
+        const search = (now: object) => ({
+          ...parseView({ ...now }),
           ...(id === "objectives" && { tab: "objectives" as const }),
           ...(day !== today && { day }),
-        };
+        });
         void navigate({ to: "/week", search });
       }}
     />

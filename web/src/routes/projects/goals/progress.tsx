@@ -9,7 +9,7 @@ import { AnswerList } from "@/routes/inbox/answer-list";
 import { useInbox } from "@/routes/inbox/data";
 import { useFormat } from "@/shell/format";
 import { type Detail } from "../data";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import { chartOf } from "./chart";
 import { type Goal, useGoal } from "./data";
 import { ReadingForm } from "./reading-form";

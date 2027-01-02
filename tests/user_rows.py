@@ -117,6 +117,7 @@ FILLING = [
     "updates.offer",
     "work.offer",
     "workspaces.more_room",
+    "views.keep",
     "writing.add_part",
     "holidays.leave_out",
     "holidays.set_calendar",

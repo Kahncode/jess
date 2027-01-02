@@ -8,6 +8,7 @@ import { useState } from "react";
 import { usePhone } from "@/lib/phone";
 import { useOnline } from "@/routes/inbox/data";
 import { useFinish } from "@/routes/projects/use-finish";
+import { parseView } from "@/routes/views/filter";
 import { useFormat } from "@/shell/format";
 import { readAgain } from "@/shell/live";
 import { useShortcut } from "@/shell/shortcut-registry";
@@ -21,7 +22,11 @@ import { groupsOf, isComing, isOver, weekInWords } from "./words";
 function useMoves(search: WeekSearch, { day, today }: ShownWeek) {
   const navigate = useNavigate();
   const go = (next: Omit<WeekSearch, "tab">, replace = false) =>
-    void navigate({ to: "/week", search: { tab: "objectives", ...next }, replace });
+    void navigate({
+      to: "/week",
+      search: { ...parseView({ ...search }), tab: "objectives", ...next },
+      replace,
+    });
   const goTo = (next: string) => {
     go(next === today ? {} : { day: next });
   };
