@@ -8,8 +8,9 @@ D15, D16, D18, D117 to D121).
 - How to add an effect: [the guide](../guides/agent-runs.md#effects).
 - The real ones are [your own events](#your-own-events),
   [archiving and labelling emails](#archiving-and-labelling-emails),
-  [writing a reply and sending an email](mail-replies.md), and
-  [using a tool of a connected server](services.md#in-a-run).
+  [writing a reply and sending an email](mail-replies.md),
+  [using a tool of a connected server](services.md#in-a-run), and
+  [doing something on a website](website-actions.md).
 - **What an effect declares** (`actions.py`): its action, connection, space, target with its version, recipients, free
   text, whether it reaches someone else and whether it can be undone, all derived by its own code. `for_target` may pick
   another class for what the target says now, as for an event with guests, or one that has none left; it is asked again

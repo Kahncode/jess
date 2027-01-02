@@ -15,8 +15,11 @@ D169. How a run [in the sandbox](sandbox.md#running-a-program) gets there, and
   - `jess/commands/workspaces/way_out.py` calls the first two, for one program of a run at a time: a tool's, on the
     hosts you allowed, [a script's](scripts.md#services), on those it declares (both `jess/tools/ways_out.py`),
     [an installation of packages](scripts.md#packages), on the package index alone, one that
-    [goes to the web](web-research.md), to the hosts of that search or page alone, or
-    [an MCP server](services.md#in-the-sandbox), to the hosts on its card.
+    [goes to the web](web-research.md), to the hosts of that search or page alone,
+    [an MCP server](services.md#in-the-sandbox), to the hosts on its card, or
+    [a browser](website-actions.md#what-a-page-cant-do), to the site of its approved action.
+  - `widen_egress` adds hosts to a run that has some and no key: what a page of the browser asks for, once `jess` said
+    it may.
 - **`secrets`** ([jess_secrets/egress/](../../jess_secrets/egress/__init__.py)) keeps that with the lease in the vault's
   file, signs the token and answers the proxy. The contract is
   [shared/egress_contract.py](../../shared/egress_contract.py).

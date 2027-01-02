@@ -169,7 +169,7 @@ async def local_browser(
     """
     For one approved effect: `secrets` gives the way out only for a yes that wasn't used, and once.
 
-    `uploads`: by name, the only files a page can be given.
+    `uploads`: by name, the only files a page can be given. It sees the last part of each, which is theirs alone.
     """
     user = held.record.user_id
     assert user is not None  # noqa: S101 - a run is someone's
@@ -178,7 +178,7 @@ async def local_browser(
     )
     browser = LocalBrowser(held, sites)
     async with way_out(held, asked) as out:
-        files = {f"{UPLOADS}{name}": content for name, content in uploads.items()}
+        files = {f"{UPLOADS}{name.rpartition('/')[2]}": content for name, content in uploads.items()}
         going = Program(("python3", "-c", program()), files, limits=LIMITS, way_out=out.token, browser=True)
         try:
             await browser.start(going)

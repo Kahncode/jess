@@ -7,7 +7,7 @@ and its files. Its one tool is the browser, and it is told neither how to work w
 
 import asyncio
 import contextlib
-import hashlib
+from collections.abc import Mapping, Sequence
 from uuid import UUID
 
 from sqlalchemy import select
@@ -24,8 +24,9 @@ from jess.commands.refused import CommandError
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind, finish, hold, open_run
 from jess.commands.runs.on_a_website import OnAWebsite
 from jess.commands.runs.registry import Outcome, RunResult
-from jess.commands.websites.action import DoOnWebsite
+from jess.commands.websites.action import DoOnWebsite, Given
 from jess.commands.websites.ending import Ending, problem, settle
+from jess.commands.workspaces.folder import digest
 from jess.commands.workspaces.kept import open_workspace, put_back
 from jess.db.effect_models import EffectRow
 from jess.db.fencing import RunStoppedError
@@ -122,18 +123,19 @@ def _told(wanted: DoOnWebsite) -> str:
 
 
 async def _files(held: HeldRun, wanted: DoOnWebsite) -> dict[str, bytes]:
-    """Those you approved, as they were then. They are told apart by their last names, as the site sees them."""
     if not wanted.files:
         return {}
     async with held.work().transaction() as session:
-        there = (await open_workspace(session, held, to_read=True)).held.files
-    found = {each.name: there.get(each.name) for each in wanted.files}
-    for each in wanted.files:
-        content = found[each.name]
-        if content is None or hashlib.sha256(content).hexdigest() != each.digest:
-            msg = "A file it gives changed, or is gone, since you said yes"
-            raise EffectFailedError(msg)
-    return {name: content for name, content in found.items() if content is not None}
+        return approved((await open_workspace(session, held, to_read=True)).held.files, wanted.files)
+
+
+def approved(there: Mapping[str, bytes], files: Sequence[Given]) -> dict[str, bytes]:
+    """Of the files there are, those you approved. `EffectFailedError`: one isn't as it was then."""
+    found = {each.name: there[each.name] for each in files if each.name in there}
+    if any(each.name not in found or digest(found[each.name]) != each.digest for each in files):
+        msg = "A file it gives changed, or is gone, since you said yes"
+        raise EffectFailedError(msg)
+    return found
 
 
 async def _keep_what_it_gave(held: HeldRun, browser: LocalBrowser) -> None:

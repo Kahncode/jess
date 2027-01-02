@@ -59,6 +59,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Learning from its work](learning.md) | What you ask for again, scripts and planning rules that break, and looking back on work |
 | [The upkeep of scripts and skills](upkeep.md) | What Jess wrote, kept in order each week |
 | [Searching and reading the web](web-research.md) | A question looked up by a researcher that knows nothing else of yours |
+| [Doing something on a website](website-actions.md) | One approved thing done in a browser of its own: the card, the run, how its end is decided, and what a page can't do |
 | [Tell me when](watching.md) | A page or a connected app looked at each hour until something happens there |
 | [Research before a task](task-research.md) | What a task planned for the day needs found out, looked up the night before |
 | [Going out from home](home-route.md) | Searches and pages that go through a computer at your home, by Tailscale |

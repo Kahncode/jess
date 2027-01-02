@@ -60,7 +60,7 @@ ended.reason, ended.exit_code, ended.out, ended.err, ended.files
 | what it prints | 1 MB | 10 MB | the service |
 | files | 256 MB | 512 MB | the size of `/work`, `/tmp` and `/dev/shm`, each |
 
-The container's own limits (2 GB, 2 processors, 1,024 processes) hold all runs together. When its memory is full, the
+The container's own limits (3 GB, 2 processors, 1,024 processes) hold all runs together. When its memory is full, the
 kernel ends a run, never the service.
 
 The service counts the memory that processes map, all that `/proc` tells of another's.
@@ -68,9 +68,9 @@ The service counts the memory that processes map, all that `/proc` tells of anot
 - The calls made to hold memory without mapping it are refused to every run: `memfd_create`, `memfd_secret`, and System
   V's shared memory, messages and semaphores.
 - A program that needs a file in memory has `/dev/shm`.
-- Two things are in no process's figures, and the container's 2 GB is their only limit: what waits in sockets and pipes,
+- Two things are in no process's figures, and the container's 3 GB is their only limit: what waits in sockets and pipes,
   and shared memory with no file that a program has written and then let go of.
-- Files in `/work`, `/tmp` and `/dev/shm` are in memory too, and count toward the 2 GB under their own limit in the
+- Files in `/work`, `/tmp` and `/dev/shm` are in memory too, and count toward the 3 GB under their own limit in the
   table.
 
 So a run that sets out to can fill the container, and the kernel may then end another run in its place. That is accepted
@@ -81,6 +81,9 @@ So a run that sets out to can fill the container, and the kernel may then end an
 `JESS_SANDBOX_RUNS` in `config/.env`, 4 by default and 2 at least, is how many run at once. Background work gets half,
 so a chat always finds a place unless chats took them all, and a chat that waits goes before background work that waits
 (`jess_sandbox/places.py`).
+
+A [browser](website-actions.md#the-browser-in-the-sandbox) takes up to 1 GB for minutes: it has one place of its own, and
+takes none of these.
 
 ## What a run can't do
 
@@ -96,6 +99,9 @@ so a chat always finds a place unless chats took them all, and a chat that waits
 - Take over another process, or find one of its own that isn't held to its limits.
 - Go past its time, processes, files or output, or the memory its processes map.
   [Not all memory is counted](#running-a-program).
+
+The probe tries the first three and the capabilities in a run with a browser's limits too, and that a browser shows a
+page there and leaves nothing for the next one. The names of these rules say so.
 
 bubblewrap's command is in `jess_sandbox/confine.py`: what a run sees is what is listed there. A run has a user
 namespace, not a Unix user of the server's: that would take a privilege the container doesn't have. All runs are the
@@ -131,6 +137,8 @@ update whose sandbox doesn't start isn't healthy.
   of `uv.lock`.
 - **Node and npm** on the `PATH` are those that come with these tools, for
   [the MCP servers written for Node](services.md#in-the-sandbox). The build checks that both start.
+- **Chromium**, with Playwright and a font, for [what Jess does on websites](website-actions.md#the-browser-in-the-sandbox).
+  The build opens a page with them.
 - **The image is pinned:** Python and uv by digest, which Dependabot moves, and Debian's packages by a day of its
   archive, `DEBIAN_DAY` in the [Dockerfile](../../jess_sandbox/Dockerfile), which nothing moves by itself.
 

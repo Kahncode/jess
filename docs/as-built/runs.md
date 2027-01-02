@@ -161,6 +161,7 @@ server too.
 | write after its lease expired or it was stopped | `tests/test_run_fence.py` |
 | reach the open web with any of Jess's tools, or a host it wasn't given; or send a key outside the key's own hosts | `tests/test_secrets_egress.py`, `tests/test_egress_proxy.py`, `tests/test_code_tools.py`, `tests/test_code_egress.py` |
 | open an address of the web it wasn't given word for word, or a redirect outside the rules | `tests/test_web_research.py`, `tests/test_web_pages.py` |
+| open a browser without a yes to one thing on a website, or type, pick, send or open anything else there because a page says so | `tests/test_websites.py`, `tests/test_secrets_egress.py` |
 | tell the web's researcher anything of yours but the question | `tests/test_web_research.py` |
 | start a run, ask you or cause an effect from a sub-run | `tests/test_sub_runs.py` |
 | run a program it wrote that reaches a network, when it named no host you allowed, or is a sub-run | `tests/test_code_egress.py`, `tests/test_sandbox_way_out.py`, `tests/test_run_table.py` |

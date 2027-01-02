@@ -17,7 +17,9 @@ from jess.commands.decisions.views import DecisionView, read_decision
 from jess.commands.effects.actions import EffectFailedError
 from jess.commands.runs.leases import HeldRun, RunKind
 from jess.commands.runs.on_a_website import OnAWebsite
+from jess.commands.websites.action import Given
 from jess.commands.websites.ending import CantTellError, Ending, Why, problem, settle
+from jess.commands.workspaces.folder import digest
 from jess.db.database import Database
 from jess.db.effect_models import EffectRow
 from jess.jobs import Work
@@ -259,6 +261,15 @@ async def test_no_run_without_an_approved_action_has_the_browser(desk: EffectDes
     # Nor would the tool open one for it, were it given: the yes is what opens it
     async with agent_run(desk.work, desk.client, grants=["browser"]) as held:
         assert (await call_tool(held, "browser", {"do": "open"})).content["error"] == "no_website"
+
+
+def test_a_page_is_given_the_files_you_approved_as_they_were() -> None:
+    there = {"cv.txt": b"Ada", "diary.txt": b"Not for them"}
+    given = Given(name="cv.txt", digest=digest(b"Ada"))
+    assert website_doer.approved(there, [given]) == {"cv.txt": b"Ada"}
+    for changed in ({"cv.txt": b"Ada, and more"}, {}):
+        with pytest.raises(EffectFailedError):
+            website_doer.approved(changed, [given])
 
 
 @pytest.mark.parametrize(
