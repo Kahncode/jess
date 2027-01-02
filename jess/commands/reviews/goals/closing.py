@@ -87,6 +87,14 @@ async def end_the_year(session: AsyncSession, review: Review) -> None:
         await _end(session, await read_all(session), await get_item(session, each), None)
 
 
+def _year_after(end: date, quarters: Quarters) -> tuple[date, date]:
+    """The first year on from there that isn't over in its turn: a goal that ends may be years old."""
+    begins = end + _DAY
+    while (ends := year_from(begins)) <= quarters.ended_on:
+        begins = ends + _DAY
+    return begins, ends
+
+
 class EndGoal(Command[None]):
     """A goal whose year is over ends, as you say it went. With `after`, the one you set for the year after it."""
 
@@ -100,14 +108,14 @@ class EndGoal(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         review, goals = await get_open(session, self.review_id, ReviewKind.GOALS), await read_all(session)
         goal = await get_item(session, self.item_id)
-        if goal.id not in over(goals, Quarters.of(review.for_day)):
+        quarters = Quarters.of(review.for_day)
+        if goal.id not in over(goals, quarters):
             raise NotOverError
         await keep_word(session, review.id, goal.id, self.how)
         made, said = None, f"{quoted(goal.title)} ended, {HOW_WORDS[self.how]}"
         if self.after is not None:
             assert goal.time_box_end is not None  # noqa: S101 - its year is over
-            begins = goal.time_box_end + _DAY
-            box, tainted = (begins, year_from(begins)), self.tainted or goal.tainted
+            box, tainted = _year_after(goal.time_box_end, quarters), self.tainted or goal.tainted
             made = await make_goal(session, self.after, Preset(goal.preset), goal.space_id, box, tainted=tainted)
             said += f". After it: {quoted(self.after.title)}"
         await _end(session, goals, goal, made)

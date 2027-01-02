@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.goals.views import read_all
-from jess.commands.injection.origins import outside_items
 from jess.commands.reviews.goals.keeping import read_next_quarter
 from jess.commands.reviews.goals.quarters import Quarters, quarter_goals, read_said, year_goals
 from jess.commands.reviews.goals.saying import HOW_WORDS
@@ -52,11 +51,10 @@ async def _stalled(session: AsyncSession, _: NoSettings, now: datetime) -> Seque
 async def _next_quarter(session: AsyncSession, _: NoSettings, now: datetime) -> Sequence[PartRow]:
     review, goals = await _review(session, now), await read_all(session, now)
     found = (await read_next_quarter(session, goals, review)).suggestions
-    outside = await outside_items(session, [each.source_id for each in found])
     return [
         PartRow(
             text=each.title,
-            untrusted=each.source_id in outside,
+            untrusted=each.untrusted,
             link=RowLink(to="item", id=str(each.source_id)),
         )
         for each in found

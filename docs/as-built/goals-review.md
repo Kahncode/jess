@@ -19,10 +19,10 @@ Every three months, you look at your goals for the year and set the next quarter
 `GET /api/goals-reviews/latest` is the open one, or else the last; `/{id}` any. Every write is refused once it ended (409 `review_over`), and answers with the review as it is after it.
 
 - **Your year** (`year`): each goal for the year with [its number](goals.md), where it should be, and its key results.
-- **Last quarter** (`objectives`): each objective is `reached` when its number met its target, or when you finished it; `partly_reached` when it is past its start, or one of its key results was reached; else `not_reached`. With it, what shows it. `PUT /{id}/last-quarter/{item_id}` puts your word in the place of that, and `found` still says what the number does. One you say is reached is finished.
+- **Last quarter** (`objectives`): each objective is `reached` when its number met its target, or when you finished it; `partly_reached` when it is past its start, or one of its key results was reached; else `not_reached`. With it, what shows it. `PUT /{id}/last-quarter/{item_id}` puts your word in the place of that, and `found` still says what the number does. One you say is reached is finished. One not reached that you keep for the next quarter stays here, as it went.
 - **What stalled** (`stalled.py`): one question for each goal nothing serves, each goal behind, and each key result whose number didn't move in the quarter. `POST /{id}/questions/{question_id}` answers it: `wait`, `step`, which adds one, or `give_up`, which drops the goal.
-- **Next quarter's objectives** (`next_quarter.py`): those not reached first. Then, for each goal for the year, its part of the way by the end of that quarter, in a straight line from where it is: by its own measure, else by those of its key results, else a project to finish. Ten at most, all found by code. `POST /{id}/next-quarter` takes those `kept`, those `left`, and your own (`added`). Each becomes an objective with the quarter as its time box, linked to the goal it serves (`serves`), with its measure.
-- **The end of the year** (`closing.py`): in the review that sets the first quarter of a year (`closes_the_year`), `POST /{id}/year/{item_id}` ends a goal whose year is over, with how it went, and sets the one that comes `after` it, with its measure. `POST /{id}/next-year` adds another. What was still to do for the old goal moves to the one after it, or goes on by itself; its key results end with it.
+- **Next quarter's objectives** (`next_quarter.py`): those not reached first. Then, for each goal for the year, its part of the way by the end of that quarter, in a straight line from where it is: by its own measure, else by those of its key results, else a project to finish. Ten at most, all found by code. `POST /{id}/next-quarter` takes those `kept`, those `left`, and your own (`added`). Each becomes an objective with the quarter as its time box, linked to the goal it serves (`serves`), with its measure. A suggestion made from someone else's words is `untrusted`: it taints the chat that reads it, and the objective made from it.
+- **The end of the year** (`closing.py`): in the review that sets the first quarter of a year (`closes_the_year`), `POST /{id}/year/{item_id}` ends a goal whose year is over, with how it went, and sets the one that comes `after` it, with its measure, for the first year after it that isn't over yet. `POST /{id}/next-year` adds another. What was still to do for the old goal moves to the one after it, or goes on by itself; its key results end with it.
 - **Its end:** `POST /{id}/done` also ends the goals whose year is over that you said nothing of, as their numbers have them. `/skip` ends none. Undone, all is back, with its card.
 
 No model judges whether a goal was reached.
@@ -33,6 +33,6 @@ No model judges whether a goal was reached.
 
 ## Tests
 
-`tests/test_goals_review.py`. When a quarter's last week is, in `tests/test_routine_schedule.py`.
+`tests/test_goals_review.py`, and someone else's words in it in `tests/test_goals_review_outside.py`. When a quarter's last week is, in `tests/test_routine_schedule.py`.
 
 **Not yet:** its screens (M16). Its card in the Inbox is the one of any choice.

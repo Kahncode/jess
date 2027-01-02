@@ -12,7 +12,7 @@ from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import OPEN_STATUSES, Status, get_item, quoted
 from jess.commands.items.lifecycle import Complete
 from jess.commands.layer import Command, Done, NotFoundError
-from jess.commands.reviews.goals.quarters import HowItWent, Quarters, objectives_of
+from jess.commands.reviews.goals.quarters import HowItWent, Quarters, looked_back_on, read_said
 from jess.commands.reviews.kinds import ReviewKind, quarter_name
 from jess.commands.reviews.last_week import has_more
 from jess.commands.reviews.rows import get_open
@@ -53,7 +53,8 @@ class SayHowItWent(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         review = await get_open(session, self.review_id, ReviewKind.GOALS)
         quarters, item = Quarters.of(review.for_day), await get_item(session, self.item_id)
-        if item.id not in objectives_of(await read_all(session), quarters.last):
+        said = await read_said(session, review)
+        if item.id not in looked_back_on(await read_all(session), quarters, said):
             raise NotOfTheQuarterError
         await keep_word(session, review.id, item.id, self.how)
         if self.how is HowItWent.REACHED and item.status in OPEN_STATUSES and not await has_more(session, item.id):

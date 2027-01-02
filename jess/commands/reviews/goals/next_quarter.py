@@ -52,6 +52,8 @@ class SuggestedObjective(BaseModel):
     measure: NewMeasure | None
     # The objective not reached, as it is
     goal: GoalView | None
+    # Its title or its measure may be someone else's words
+    untrusted: bool
 
 
 class NextQuarter(BaseModel):
@@ -63,6 +65,7 @@ class NextQuarter(BaseModel):
 
 
 def next_quarter_of(goals: Goals, quarters: Quarters, said: dict[UUID, HowItWent], left: set[UUID]) -> NextQuarter:
+    """Whether a title is someone else's words isn't known here: `read_next_quarter` adds it."""
     objectives = objectives_of(goals, quarters.planned)
     again = [each for each in objectives_of(goals, quarters.last) if each not in left and _is_open(goals, each)]
     views = {each: goals.view(each) for each in again}
@@ -75,6 +78,7 @@ def next_quarter_of(goals: Goals, quarters: Quarters, said: dict[UUID, HowItWent
             serves=served_years(goals, each),
             measure=None,
             goal=views[each],
+            untrusted=False,
         )
         for each in not_reached
     ]
@@ -127,6 +131,7 @@ def _new(goals: Goals, quarters: Quarters, objectives: list[UUID]) -> Iterator[S
                     serves=[ItemRef(id=goal_id, title=goals.items[goal_id].title)],
                     measure=measure,
                     goal=None,
+                    untrusted=measure is not None and goals.known[source_id].measure.tainted,
                 )
 
 

@@ -16571,6 +16571,8 @@ export interface components {
             source_id: string;
             /** Title */
             title: string;
+            /** Untrusted */
+            untrusted: boolean;
             why: components["schemas"]["WhyObjective"];
         };
         /** SuggestedPlace */

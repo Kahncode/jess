@@ -160,6 +160,10 @@ async def test_what_you_keep_is_an_objective_of_the_quarter_for_its_goal(desk: R
     body = {"kept": [str(late), str(fit)], "left": [str(roof)], "added": [added]}
     settled = (await desk.send("next-quarter", body))["value"]["next_quarter"]
     assert settled["suggestions"] == []
+    # The quarter it wasn't reached in still has it, and still takes your word
+    assert named((await desk.read())["objectives"], "Swim 1 km")["how"] == "not_reached"
+    said = await desk.send(f"last-quarter/{late}", {"how": "partly_reached"}, "PUT")
+    assert named(said["value"]["objectives"], "Swim 1 km")["how"] == "partly_reached"
     objectives = {each["title"]: each for each in settled["objectives"]}
     assert objectives.keys() == {"Swim 1 km", "Longest run: 16", "Paint the door"}
     run = objectives["Longest run: 16"]
@@ -218,6 +222,14 @@ async def test_the_last_review_of_the_year_ends_its_goals_and_sets_the_next(desk
     review = await desk.read()
     assert [each["title"] for each in review["next_year"]] == ["Sing"]
     assert named(review["year"], "Be fit")["goal"]["status"] == "not_started"
+
+
+async def test_what_comes_after_a_goal_long_over_is_for_the_year_to_come(desk: ReviewDesk) -> None:
+    old = await goal(desk, "Learn Dutch", time_box_start=date(2025, 1, 1), time_box_end=date(2025, 12, 31))
+    await desk.comes(MONDAY)
+    await desk.send(f"year/{old}", {"how": "not_reached", "after": {"title": "Try again"}})
+    (again,) = (await desk.send("done"))["value"]["next_year"]
+    assert (again["starts_on"], again["ends_on"], again["status"]) == ("2027-01-01", "2027-12-31", "not_started")
 
 
 async def test_only_the_last_one_ends_a_year(desk: ReviewDesk) -> None:

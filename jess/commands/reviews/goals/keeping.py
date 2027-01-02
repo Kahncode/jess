@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.goals.views import Goals, read_all
+from jess.commands.injection.origins import outside_items
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import Preset, get_item
 from jess.commands.items.time_boxes import last_day
@@ -21,7 +22,8 @@ from jess.commands.reviews.goals.next_quarter import (
     goals_ahead,
     next_quarter_of,
 )
-from jess.commands.reviews.goals.quarters import Quarters, read_said
+from jess.commands.reviews.goals.quarters import Quarters, how_it_went, read_said
+from jess.commands.reviews.goals.saying import keep_word
 from jess.commands.reviews.kinds import ReviewKind, quarter_name
 from jess.commands.reviews.next_week import leave_out
 from jess.commands.reviews.rows import get_open
@@ -53,13 +55,18 @@ class NotForTheYearError(CommandError):
 async def read_next_quarter(session: AsyncSession, goals: Goals, review: Review) -> NextQuarter:
     query = select(ReviewLeftOut.item_id).where(ReviewLeftOut.review_id == review.id)
     left = set((await session.execute(query)).scalars())
-    return next_quarter_of(goals, Quarters.of(review.for_day), await read_said(session, review), left)
+    found = next_quarter_of(goals, Quarters.of(review.for_day), await read_said(session, review), left)
+    outside = await outside_items(session, [each.source_id for each in found.suggestions])
+    for each in found.suggestions:
+        each.untrusted |= each.source_id in outside
+    return found
 
 
 class KeepQuarter(Command[None]):
     """
     Those kept have the next quarter as their time box: one not reached moves to it, one suggested for a goal is made.
 
+    How the last quarter went for one that moves stays in the review, as you said or as it was found.
     Those left aren't suggested again in this review. The rest of what is suggested stays so.
     """
 
@@ -79,8 +86,10 @@ class KeepQuarter(Command[None]):
             raise NotAnObjectiveSuggestedError
         if not {each.goal_id for each in self.added} <= set(goals_ahead(goals, quarters)):
             raise NotForTheYearError
-        box = (quarters.planned, last_day(quarters.planned))
+        box, said = (quarters.planned, last_day(quarters.planned)), await read_said(session, review)
         for each in kept:
+            if (late := suggested[each].goal) is not None:
+                await keep_word(session, review.id, each, said.get(each, how_it_went(late)))
             await self._keep(session, suggested[each], box)
         for each in self.added:
             goal = await get_item(session, each.goal_id)
@@ -97,14 +106,13 @@ class KeepQuarter(Command[None]):
             change = ChangeItem(item_id=one.source_id, time_box_start=box[0], time_box_end=box[1])
             await change.apply(session)
             return
-        source, goal = await get_item(session, one.source_id), await get_item(session, one.serves[0].id)
-        tainted = self.tainted or source.tainted
+        goal, tainted = await get_item(session, one.serves[0].id), self.tainted or one.untrusted
         new = NewGoal(title=one.title[:500], measure=one.measure)
         made = await make_goal(session, new, Preset.OBJECTIVE, goal.space_id, box, tainted=tainted)
         await serve(session, made, goal.id)
         if one.measure is None:
             # What it is to finish is its work
-            await serve(session, source.id, made)
+            await serve(session, one.source_id, made)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

@@ -75,9 +75,10 @@ class GoalsReview(BaseModel):
     review: GoalsReviewView
 
 
-for _type in (GoalsReviewView, YearGoal, QuarterGoal, NextQuarter, SuggestedObjective, ShownPart):
+for _type in (GoalsReviewView, YearGoal, QuarterGoal, NextQuarter, ShownPart):
     declare(_type, Whose.YOURS)
-declare(NewMeasure, Whose.YOURS)
+declare(SuggestedObjective, Whose.ROW)
+declare(NewMeasure, Whose.PART)
 
 
 @tool(

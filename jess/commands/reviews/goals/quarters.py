@@ -72,6 +72,7 @@ class QuarterGoal(BaseModel):
     goal: GoalView
     # The goals for the year it is for
     serves: list[ItemRef]
+    # Of one that moved to the next quarter, as it was then
     how: HowItWent
     found: HowItWent
     # What shows it, beside its number and its key results: the tasks for it done in the quarter, and those left
@@ -102,6 +103,14 @@ def objectives_of(goals: Goals, quarter: date) -> list[UUID]:
             if quarter_of(middle) == quarter:
                 found.append(each)
     return found
+
+
+def looked_back_on(goals: Goals, quarters: Quarters, said: dict[UUID, HowItWent]) -> list[UUID]:
+    """The objectives of the last quarter, with those the review has a word on that moved to another since."""
+    there = set(objectives_of(goals, quarters.last)) | (said.keys() - set(_years(goals)))
+    return [
+        each for each, item in goals.items.items() if each in there and item.preset in GOALS and item.state == "active"
+    ]
 
 
 def served_years(goals: Goals, item_id: UUID) -> list[ItemRef]:
@@ -174,7 +183,7 @@ def next_year_goals(goals: Goals, quarters: Quarters) -> list[GoalView]:
 
 
 def quarter_goals(goals: Goals, quarters: Quarters, said: dict[UUID, HowItWent]) -> list[QuarterGoal]:
-    return [_quarter_goal(goals, each, quarters, said.get(each)) for each in objectives_of(goals, quarters.last)]
+    return [_quarter_goal(goals, each, quarters, said.get(each)) for each in looked_back_on(goals, quarters, said)]
 
 
 def _quarter_goal(goals: Goals, item_id: UUID, quarters: Quarters, said: HowItWent | None) -> QuarterGoal:
