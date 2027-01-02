@@ -32,5 +32,6 @@ async def answered_by(session: AsyncSession, run_ids: Collection[UUID]) -> dict[
         query.group_by(*whose).order_by(func.min(entry.created_at), entry.role, entry.model)
     ):
         answered = AnsweredBy(place=Place(place), model=model, role=role, instead=instead)
-        found.setdefault(run_id, []).append(answered)
+        if run_id is not None:
+            found.setdefault(run_id, []).append(answered)
     return found

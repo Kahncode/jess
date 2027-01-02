@@ -60,7 +60,11 @@ async def test_a_run_goes_on_with_the_next_at_a_limit_and_is_back_with_the_first
     desk: ModelDesk,
 ) -> None:
     agent = Agent(await desk.calls.model(desk.user, CHAT))
-    agent.tool_plain(lambda: "Friday", name="look")
+
+    @agent.tool_plain
+    def look() -> str:
+        return "Friday"
+
     desk.outside.answers = [calls("look"), busy(600), calls("look"), says("On Friday"), says("Still")]
     start = datetime.now(UTC)
 
