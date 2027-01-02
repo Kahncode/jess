@@ -75,9 +75,9 @@ OWN_EVENTS = dict.fromkeys(
 WAY_OUT = OWN_EVENTS | dict.fromkeys(
     ("drive_change", "drive_create", "drive_delete", "drive_move", "drive_share"), frozenset({"effects.request"})
 )
+WAY_OUT |= {"website_do": frozenset({"effects.request"})}  # Each time on your yes, by a run of its own
 WAY_OUT |= {"time_off_add": frozenset({"effects.request", "time_off.record"})}
-# Jess's own blocks, on its own calendar
-PLAN = {
+PLAN = {  # Jess's own blocks, on its own calendar
     "blocks_move": {"blocks.move"},
     "blocks_unpin": {"blocks.unpin"},
     "holidays_work": {"holidays.work"},
@@ -215,6 +215,7 @@ UNWATCHED: Tools = (
 )
 # With your words in it
 WATCHED: Tools = UNWATCHED | PLAN | OF_PEOPLE | TRIPS | OWN_RULES | CORRECTS_SKILLS
+ON_A_WEBSITE: Tools = {"browser": frozenset[str]()}  # The run your yes starts (test_websites.py)
 # A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
 # the task: its hosts are declared, never asked for by it
 IN_SCRIPTS: Tools = (
@@ -222,7 +223,7 @@ IN_SCRIPTS: Tools = (
     | ITEMS
     | ASKS
     | BRAIN
-    | WAY_OUT
+    | {name: each for name, each in WAY_OUT.items() if name != "website_do"}
     | OFFERS
     | PLAN
     | OF_PEOPLE
@@ -280,8 +281,7 @@ AGENT_RUNS: dict[str, Tools | None] = {
     | MEASURES,
     # A part of your own in a routine, by itself or as a chat
     "routine_part": WATCHED | KEEP_IN_ROUTINE,
-    # A part tried before it is saved: it changes nothing
-    "part_try": READS,
+    "part_try": READS,  # A part tried before it is saved: it changes nothing
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,
@@ -293,9 +293,9 @@ OF_THEIR_OWN: dict[str, Tools] = {
     "interview": INTERVIEW,
     "researcher": RESEARCHER,
     "import": IMPORTER,
-    # It looks for a meeting's notes in one connected service
-    "notes_finder": SERVICE_READS,
+    "notes_finder": SERVICE_READS,  # It looks for a meeting's notes in one connected service
     "import_app": APP_IMPORTER,
+    "website": ON_A_WEBSITE,
     # In a chat of another agent of yours: what you ask for there, and what it asks for, as its key's own
     "agents_chat": AGENTS_CHAT | {name: each for name, each in ITEMS.items() if name in YOURS_THERE},
     "agent": AGENTS_CHAT | AS_THE_KEY,

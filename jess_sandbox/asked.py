@@ -45,6 +45,8 @@ class Asked:
     way_out: str | None = field(default=None, repr=False)
     # Which proxy its requests are taken to (`way_out.PROXIES`)
     route: str = "direct"
+    # It is a browser's, which waits for the one place there is for one
+    browser: bool = False
 
     @classmethod
     def read(cls, content: bytes) -> Self:
@@ -53,13 +55,14 @@ class Asked:
             program, environment = said["program"], said.get("environment", {})
             limits, for_chat = _limits(said.get("limits", {})), said.get("for_chat", False)
             way_out, route = said.get("way_out"), said.get("route", "direct")
+            browser = said.get("browser", False)
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             msg = "not a run"
             raise RefusedError(msg) from error
         if not (isinstance(program, list) and program and len(program) <= _MOST_ARGUMENTS and all(map(_text, program))):
             msg = "no program, or one that isn't a list of words"
             raise RefusedError(msg)
-        if not isinstance(environment, dict) or not isinstance(for_chat, bool):
+        if not isinstance(environment, dict) or not isinstance(for_chat, bool) or not isinstance(browser, bool):
             msg = "not a run"
             raise RefusedError(msg)
         for name, value in environment.items():
@@ -72,7 +75,7 @@ class Asked:
         if not isinstance(route, str) or route not in _ROUTES:
             msg = "not a route"
             raise RefusedError(msg)
-        return cls(tuple(program), environment, limits, for_chat, way_out, route)
+        return cls(tuple(program), environment, limits, for_chat, way_out, route, browser)
 
 
 def _given(name: str, value: object) -> bool:

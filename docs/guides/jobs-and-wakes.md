@@ -23,7 +23,8 @@ async def ask_summary(session: Session, item_id: str) -> None:
 
 - A job that computes or waits for seconds is a `long_job(name=...)`: it has no transaction of its own, and opens short
   ones with the `Work` it gets as its first argument (`work.transaction()`). What it committed stays when it fails, so
-  it records where it is, as the [planner's runs](../as-built/replanning.md#replanning) do.
+  it records where it is, as the [planner's runs](../as-built/replanning.md#replanning) do. A run it opens itself
+  gets its `work.job_id` (`open_run(…, job_id=…)`), so that Stop ends the job too.
 - `defer(session, task, **kwargs)` is the one way to queue a job; `defer_at(session, at, task, **kwargs)` queues it to
   run once `at` has come. The job's transaction acts for the user the caller's did, or for none. It queues on the
   session's own connection, so the job exists only if that transaction commits: the job and the data it needs commit

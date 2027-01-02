@@ -68,6 +68,8 @@ await queue_run(session, compare, new)
   (`jess/commands/proposals/`). Your own events change by an [effect](#effects) only. The brain's commands check the run
   themselves (`jess/commands/brain/in_runs.py`): keep a fact with `keep_fact`, never by choosing its confidence.
 - **What a run does outside Jess** is an [effect](#effects), never a call of a provider from a tool.
+- **An effect made elsewhere than through `secrets`**, as [on a website](../as-built/website-actions.md), calls
+  `doing.client.may_have_acted()` before the first thing that may make it: cut short after that, it is uncertain.
 - **The tools of connected servers** aren't registered: a run's are read from the database at each step
   ([as built](../as-built/services.md#in-a-run)), under the grants `services.read` and `services.act`, or
   `services.search` for a researcher. A script calls them through `services_use`, a registered tool that is

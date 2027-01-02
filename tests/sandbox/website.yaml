@@ -1,0 +1,21 @@
+# Over deploy/compose.yaml, in CI's `stack` job (tests/sandbox/website.py): a website the sandbox's proxy can reach, on
+# addresses kept for documentation, which its policy takes for the web's. Everything else is the production stack.
+#
+# Paths are relative to deploy/, the folder of the first Compose file.
+services:
+  site:
+    image: ${JESS_IMAGE:?set JESS_IMAGE in config/.env}
+    entrypoint: ["python", "/site.py"]
+    # Any user may listen on port 80
+    sysctls: {net.ipv4.ip_unprivileged_port_start: 0}
+    volumes:
+      - ../tests/sandbox/site.py:/site.py:ro
+    networks:
+      web:
+        aliases: [forms.example.com, www.example.com, ads.example.net]
+  egress:
+    networks: {web: {}}
+networks:
+  web:
+    internal: true
+    ipam: {config: [{subnet: 203.0.113.0/24}]}

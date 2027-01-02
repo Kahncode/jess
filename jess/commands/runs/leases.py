@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.runs.events import add_event
 from jess.commands.runs.of_agents import agent_of_run
+from jess.commands.runs.on_a_website import OnAWebsite
 from jess.commands.runs.on_the_web import OnTheWeb
 from jess.commands.runs.one_service import OneService
 from jess.commands.runs.parking import RESTS_UNTIL
@@ -127,16 +128,16 @@ class HeldRun:
     _outside: Work
     _client: SecretsClient
     routine: str | None = None
-    # The chat it is a turn of
-    chat_id: UUID | None = None
-    # The one that handed it its work
-    works_for_id: UUID | None = None
+    chat_id: UUID | None = None  # The chat it is a turn of
+    works_for_id: UUID | None = None  # The one that handed it its work
     # Another run started it: it never asks you anything (tech §1.4)
     is_sub_run: bool = False
     # You wait for it: a chat's turn, or a run it started. The sandbox takes it first
     for_chat: bool = False
     # Of a researcher (`jess.agents.researcher`): what it was given and read. No other run opens a page
     web: OnTheWeb | None = None
+    # Of the one that does what you approved on a website (`jess.agents.website_doer`): no other has a browser
+    website: OnAWebsite | None = None
     # Of one that looks for something in one connected service (`jess.commands.after_meetings`): it gets no other's tools
     service: OneService | None = None
     # Of a run that goes on from your answer

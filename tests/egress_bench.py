@@ -38,7 +38,7 @@ from shared.forward_contract import RunLease
 from tests.egress_files import Changes
 from tests.egress_outside import PUBLIC, Outside, names_server, outside
 from tests.fake_tailscale import HomeExitContainer
-from tests.secrets_service import TOKEN, details
+from tests.secrets_service import TOKEN, a_yes, details
 from tests.serving import served
 
 CREDENTIAL = "the-proxy-s-credential"
@@ -140,7 +140,10 @@ class Bench:
         about = details(connection, allowed_hosts=list(hosts))
         return RunKey(secret_id=self.vault.store(user=USER, details=about, value=value), connection=connection)
 
-    def run(self, *hosts: str, keys: tuple[RunKey, ...] = (), reach: Reach | None = None) -> ARun:
+    def run(
+        self, *hosts: str, keys: tuple[RunKey, ...] = (), reach: Reach | None = None, domains: tuple[str, ...] = ()
+    ) -> ARun:
+        """`domains`: as a browser's run has them, which takes a yes."""
         lease = RunLease(run=uuid7(), token=1, expires_at=datetime.now(UTC) + timedelta(minutes=2))
         asked = {
             "user": str(USER),
@@ -150,6 +153,10 @@ class Bench:
             "hosts": hosts,
             "keys": [key.model_dump(mode="json") for key in keys],
         }
+        if domains:
+            grant, claim = a_yes(USER, hosts[0])
+            assert self.jess.post("/grants", json=grant).is_success
+            asked |= {"domains": domains, "effect": claim}
         answer = self.jess.post("/egress", json=asked)
         assert answer.status_code == 201, answer.text
         given = Egress.model_validate_json(answer.content)

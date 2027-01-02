@@ -1,4 +1,8 @@
-"""How many runs at once: background work gets half of the places, so a chat always finds one (tech §1.8)."""
+"""
+How many runs at once: background work gets half of the places, so a chat always finds one (tech §1.8).
+
+A browser takes up to a gigabyte for minutes, so it has one place of its own and none of theirs.
+"""
 
 import asyncio
 from collections.abc import AsyncIterator
@@ -15,14 +19,19 @@ class Places:
         self._most, self._background = most, most // 2
         self._chats, self._others, self._chats_waiting = 0, 0, 0
         self._changed = asyncio.Condition()
+        self._browser = asyncio.Lock()
 
     @property
     def idle(self) -> bool:
-        return self._chats + self._others == 0
+        return self._chats + self._others == 0 and not self._browser.locked()
 
     @asynccontextmanager
-    async def one(self, *, for_chat: bool) -> AsyncIterator[None]:
+    async def one(self, *, for_chat: bool, browser: bool = False) -> AsyncIterator[None]:
         """Waits for a place. A chat goes before background work that waits too."""
+        if browser:
+            async with self._browser:
+                yield
+            return
         await self._take(for_chat=for_chat)
         try:
             yield

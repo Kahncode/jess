@@ -78,7 +78,7 @@ class Session:
                     await heard.put(said)
 
     async def _run_in_place(self, asked: Asked, heard: asyncio.Queue[tuple[Kind, bytes]]) -> None:
-        async with self.places.one(for_chat=asked.for_chat):
+        async with self.places.one(for_chat=asked.for_chat, browser=asked.browser):
             run = await Confined.start(asked, self.command)
             try:
                 await self._say(Kind.STARTED)

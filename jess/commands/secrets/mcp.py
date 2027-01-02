@@ -6,9 +6,8 @@ from typing import Any
 from uuid import UUID
 
 from jess.commands.layer import NotForRunsError
-from jess.commands.secrets.calling import SecretsCalls, Sent
+from jess.commands.secrets.calling import SecretsCalls
 from shared.api_contract import API_USE_PATH
-from shared.effect_contract import Claim
 from shared.forward_contract import ForwardResponse, RunLease
 from shared.mcp_contract import (
     MCP_USE_PATH,
@@ -35,8 +34,6 @@ _YOURS = "what you allowed"
 class McpCalls(SecretsCalls):
     # Of the run and of the effect it is for (`SecretsClient`)
     _lease: Callable[[], RunLease] | None
-    _effect: Claim | None
-    _sent: Sent
 
     @property
     def in_run(self) -> bool:

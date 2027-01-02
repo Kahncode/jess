@@ -195,7 +195,8 @@ Any MCP server, with no code for any one of them (D179, D182).
 
 ### 5.5 Browser (website actions only)
 - **Provider interface:**
-  1. **Local Playwright in the sandbox:** default, free. Its traffic leaves through one of two routes (below).
+  1. **Local Playwright in the sandbox:** default, free. Its traffic leaves through one of two routes (below). Each
+     session is a run of its own, with Chromium's own sandbox off: the run holds the page (D222).
   2. **Cloud browser** (D217): any service that gives an address to drive a browser with (the Chrome DevTools Protocol).
      You connect it with the address and a key, and choose it for all sites or some. Jess names none. Logins and cards
      typed there pass through that company, as its connect card says. The proxy lets this one connection stay open for

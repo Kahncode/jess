@@ -24,6 +24,7 @@ from jess.commands.secrets.streaming import OpenedStream, opened
 from jess.db.fencing import RunStoppedError
 from jess.settings import SecretsSettings
 from shared.core.logging import forward_request_id
+from shared.effect_contract import Claim
 
 # An idle connection is let go before `secrets` closes it, after 5 seconds (uvicorn's own): a request sent on one just as it
 # is closed fails, and may not be sent again
@@ -62,6 +63,10 @@ class Sent:
 
 
 class SecretsCalls:
+    # The effect each write is for, and whether one may have been made
+    _effect: Claim | None
+    _sent: Sent
+
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         self._token_file = settings.token_file
         self._client = httpx2.AsyncClient(
@@ -71,6 +76,21 @@ class SecretsCalls:
             limits=_CONNECTIONS,
             event_hooks={"request": [forward_request_id]},
         )
+
+    @property
+    def acting(self) -> bool:
+        """It is one effect's (`for_effect`)."""
+        return self._effect is not None
+
+    @property
+    def effect(self) -> Claim:
+        """The effect it is for, as `secrets` is told of it."""
+        assert self._effect is not None  # noqa: S101 - whoever asks is making one
+        return self._effect
+
+    def may_have_acted(self) -> None:
+        """Before what may make an effect elsewhere than through `secrets`: only its own answer tells then that it didn't."""
+        self._sent.maybe = True
 
     async def close(self) -> None:
         await self._client.aclose()

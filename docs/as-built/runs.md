@@ -59,6 +59,7 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - A sub-run can't ask you anything, start another or cause an effect, whatever it was granted; a run starts one and
     waits for its typed result with `in_sub_run` (`jess/agents/sub_runs.py`), as for
     [a question to the web](web-research.md).
+  - The one that does [what you approved on a website](website-actions.md) has `browser` alone, which no other run has.
   - One that looks for [a meeting's notes](after-meetings.md#looking-for-them) has `services_find` and `services.read`
     alone, for one service.
   - The tools of the [servers you connected](services.md#in-a-run) come under two grants, `services.read` and
@@ -102,6 +103,7 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - [skills](skills.md#in-a-run) (find, read, write, and in a chat or a routine's part note a correction),
   - in a chat the draft of [your theme](skills.md#those-that-come-with-jess) (read, write),
   - [a question to look up on the web](web-research.md),
+  - [one thing to do on a website](website-actions.md), which always asks you,
   - your settings and rules (read, and propose; in a chat or a routine's part alone,
     [a rule in your own words](scheduling.md#rules-in-your-own-words)),
   - your [routines](routines.md#what-a-part-may-do) (read, in a chat propose, and in a part keep what comes out of it),
@@ -166,6 +168,7 @@ server too.
 | write after its lease expired or it was stopped | `tests/test_run_fence.py` |
 | reach the open web with any of Jess's tools, or a host it wasn't given; or send a key outside the key's own hosts | `tests/test_secrets_egress.py`, `tests/test_egress_proxy.py`, `tests/test_code_tools.py`, `tests/test_code_egress.py` |
 | open an address of the web it wasn't given word for word, or a redirect outside the rules | `tests/test_web_research.py`, `tests/test_web_pages.py` |
+| open a browser without a yes to one thing on a website, or type, pick, send or open anything else there because a page says so | `tests/test_websites.py`, `tests/test_secrets_egress.py` |
 | tell the web's researcher anything of yours but the question | `tests/test_web_research.py` |
 | start a run, ask you or cause an effect from a sub-run | `tests/test_sub_runs.py` |
 | run a program it wrote that reaches a network, when it named no host you allowed, or is a sub-run | `tests/test_code_egress.py`, `tests/test_sandbox_way_out.py`, `tests/test_run_table.py` |

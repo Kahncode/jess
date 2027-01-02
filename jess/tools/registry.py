@@ -135,16 +135,15 @@ class GivenTo(StrEnum):
     ROUTINE_PART = "routine_part"
     # The chat of the interview about how you write: only the tools that name it
     INTERVIEW = "interview"
-    # A run another run started
-    SUB_RUN = "sub_run"
+    SUB_RUN = "sub_run"  # A run another run started
     # One that searches and reads the web: it has nothing of yours but its question
     RESEARCHER = "researcher"
-    # A turn that answers another agent of yours, in its chat
-    AGENT = "agent"
+    AGENT = "agent"  # A turn that answers another agent of yours, in its chat
     # One that looks at a dump and groups it: only the tools that read it
     IMPORT = "import"
     # One that reads an app you connected, by a script: only the tools of that script
     IMPORT_APP = "import_app"
+    WEBSITE = "website"  # it does what you approved on a website: the browser alone
 
 
 IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
@@ -153,7 +152,8 @@ RESEARCHERS = frozenset({GivenTo.RESEARCHER})
 FOR_AGENTS = frozenset({GivenTo.AGENT})
 IMPORTERS = frozenset({GivenTo.IMPORT})
 APP_IMPORTERS = frozenset({GivenTo.IMPORT_APP})
-EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS - IMPORTERS - APP_IMPORTERS
+ON_WEBSITES = frozenset({GivenTo.WEBSITE})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS - IMPORTERS - APP_IMPORTERS - ON_WEBSITES
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
 SUB_RUNS = RESEARCHERS | {GivenTo.SUB_RUN}

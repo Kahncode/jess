@@ -61,6 +61,8 @@ class Program:
     way_out: str | None = field(default=None, repr=False)
     # Where its requests go out from
     route: Route = Route.DIRECT
+    # It runs the image's browser, which has a place of its own: one at a time
+    browser: bool = False
 
 
 @dataclass(frozen=True)
@@ -112,6 +114,7 @@ class Sandbox:
                 "for_chat": for_chat,
                 "way_out": program.way_out,
                 "route": program.route,
+                "browser": program.browser,
             }
             with _its_failures():
                 writer.write(frame(Kind.START, json.dumps(asked).encode()))

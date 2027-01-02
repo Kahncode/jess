@@ -21,7 +21,7 @@ from jess_secrets.egress.probe import probe
 from jess_secrets.vault import Vault
 from shared.egress_contract import Reached, ReachResult
 from shared.secrets_contract import Kind
-from tests.secrets_service import TOKEN, client_of, details
+from tests.secrets_service import TOKEN, a_yes, client_of, details
 
 CREDENTIAL = "the-proxy-s-credential"
 USER = UUID("01900000-0000-7000-8000-000000000001")
@@ -79,15 +79,41 @@ async def test_jess_and_the_proxy_each_open_their_own_routes_alone(service: Serv
         assert (await service.call(method, path, as_=CREDENTIAL)).status_code == 401
 
 
+async def test_a_browsers_way_out_takes_a_yes_once_and_widens_while_it_lasts(service: Service) -> None:
+    """A page may ask for many parts, and no other run's list grows: neither one with a key, nor one that was stopped."""
+    grant, claim = a_yes(USER, HOST)
+    browser = asked(jess_tools=True, effect=claim)
+    assert (await service.call("POST", "/egress", browser)).status_code == 403
+    assert (await service.call("POST", "/egress", browser | {"effect": claim | {"grant": None}})).status_code == 403
+    assert (await service.call("POST", "/grants", grant)).is_success
+    given = (await service.call("POST", "/egress", browser)).json()
+    assert (await service.call("POST", "/egress", browser | {"lease": lease()})).status_code == 403
+
+    async def widen(lease: object, *hosts: str) -> int:
+        return (await service.call("POST", "/egress/widen", {"lease": lease, "hosts": hosts})).status_code
+
+    assert await widen(browser["lease"], "cdn.example.org") < 300
+    assert "cdn.example.org" in (await service.may(given["token"])).text
+    assert await widen(browser["lease"], *(f"{each}.example.org" for each in range(100))) in {403, 422}
+    with_key = asked(keys=[service.key()])
+    assert (await service.call("POST", "/egress", with_key)).is_success
+    assert await widen(with_key["lease"], "cdn.example.org") == 403
+    await service.call("POST", "/runs/revoke", {"run": browser["lease"]["run"], "token": 1})
+    assert await widen(browser["lease"], "more.example.org") in {403, 409}
+
+
 @pytest.mark.parametrize(
     "changes",
     [
         {"reach": "external", "hosts": [], "jess_tools": True},
         {"lease": lease(lasts=-1)},
+        # Whole domains go with an effect, and are one owner's
+        {"domains": ["example.com"]},
+        {"domains": ["co.uk"], "effect": a_yes(USER, HOST)[1]},
     ],
 )
 async def test_a_way_out_a_run_may_not_have_is_refused(service: Service, changes: dict[str, Any]) -> None:
-    assert (await service.call("POST", "/egress", asked(**changes))).status_code in {403, 409}
+    assert (await service.call("POST", "/egress", asked(**changes))).status_code in {403, 409, 422}
 
 
 async def test_only_an_outside_service_s_key_goes_to_a_run_and_only_to_its_hosts(service: Service) -> None:
