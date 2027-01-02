@@ -1,6 +1,7 @@
 // A stand-in for Jess's chats: what each holds, what was asked of them, and the answers a test sets.
 
 import type { Schemas } from "@/api/client";
+import { picked } from "@/test/fake-models";
 import { type Answer, serve } from "@/test/fakes";
 
 type Chat = Schemas["ChatView"];
@@ -12,6 +13,7 @@ export const model = (
   read: number,
   written: number,
 ): Schemas["ModelView"] => ({
+  place: "openrouter",
   model: id,
   name,
   context_tokens: 200_000,
@@ -49,6 +51,7 @@ export const work = (more: Partial<Schemas["ReplyWork"]> = {}): Schemas["ReplyWo
   run_id: "run",
   cost: "0.02",
   seconds: 14,
+  models: [],
   change_set_id: null,
   opens: null,
   tools: [],
@@ -113,7 +116,7 @@ export function fakeChats(held: Partial<FakeChats> = {}, more: Record<string, An
       model("cedar/large", "Cedar Large", 3, 15),
       model("cedar/small", "Cedar Small", 0.2, 1),
     ],
-    choices: { main: "cedar/large", cheap: "cedar/small", roles: [] },
+    choices: { main: [picked("cedar/large")], cheap: [picked("cedar/small")], roles: [] },
     sending: [],
     writes: [],
     ...held,

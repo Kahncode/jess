@@ -6,15 +6,18 @@ had read. From there the answer can't be taken back, only what the new run chang
 
 Work a chat handed over goes on in the same way, and so does Jess's on a task. The chat's row, or the work's, is held first,
 so that Stop finds every run of it. While something holds the task, your answer waits: the worker's pass goes on with it.
+
+A run whose models all rest keeps where it was too, and goes on by itself once the first is back (tech §4.3).
 """
 
 from dataclasses import dataclass
-from datetime import timedelta
-from typing import Any
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from sqlalchemy import Uuid, cast, exists, select, text, update
+from sqlalchemy import ColumnElement, Uuid, cast, exists, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.chat_models import Chat, HandedWork
@@ -22,9 +25,14 @@ from jess.db.decision_models import Decision
 from jess.db.item_work_models import ItemWork
 from jess.db.models import ChangeSet
 from jess.db.time_models import Run
-from jess.jobs import job, job_app
+from jess.jobs import defer_at, job, job_app
+
+if TYPE_CHECKING:
+    from jess.commands.runs.leases import HeldRun
 
 UNDO_FOR = timedelta(seconds=10)
+# In the state of one that waits for its models: until when
+RESTS_UNTIL = "rests_until"
 _COPY_SOURCES = text("""
     INSERT INTO run_sources (id, user_id, run_id, kind, item_id, calendar_id, event_id, page, projects, people,
         connection_id, thread_id, source_id, segment_id, file_id, untrusted)
@@ -37,17 +45,47 @@ _COPY_SOURCES = text("""
 
 @dataclass(frozen=True)
 class Parked:
-    """What an agent job returns in place of its outcome when it asked you something: `state` is where it was."""
+    """
+    What an agent job returns in place of its outcome when it asked you something: `state` is where it was.
+
+    `until`: it waits for its models instead, and `title` says so.
+    """
 
     title: str
     state: dict[str, Any]
+    until: datetime | None = None
 
     @property
     def outcome(self) -> Outcome:
+        if self.until is not None:
+            return Outcome(result=RunResult.SILENT, output=self.title)
         return Outcome(result=RunResult.NEEDS_YOU, output=f"Asked: {self.title}")
 
     def stored(self, job_name: str) -> dict[str, Any]:
-        return {**self.state, "job": job_name}
+        rests = {} if self.until is None else {RESTS_UNTIL: self.until.isoformat()}
+        return {**self.state, **rests, "job": job_name}
+
+
+async def park(session: AsyncSession, held: HeldRun, parked: Parked, job_name: str) -> None:
+    """End the run here, so it holds no worker. What it waits for starts another from this state."""
+    from jess.commands.runs.leases import finish_in  # noqa: PLC0415 - which looks at what is parked
+
+    await finish_in(session, held, parked.outcome, parked.stored(job_name))
+    if parked.until is not None:
+        await defer_at(session, parked.until, go_on_rested, run_id=str(held.id))
+
+
+def rests_until(run: Run) -> datetime | None:
+    """Until when it waits for its models, if it does."""
+    until = (run.state or {}).get(RESTS_UNTIL)
+    return None if until is None else datetime.fromisoformat(until)
+
+
+def goes_on() -> ColumnElement[bool]:
+    """Of a finished run, in a query: it isn't over. It asked you, or its models rest, and another run goes on from it."""
+    after = aliased(Run)
+    rests = Run.state[RESTS_UNTIL].as_string().is_not(None)
+    return or_(Run.result == RunResult.NEEDS_YOU, rests, exists().where(after.resumes_run_id == Run.id))
 
 
 async def carry_sources(session: AsyncSession, of: UUID, to: UUID) -> None:
@@ -58,7 +96,9 @@ async def carry_sources(session: AsyncSession, of: UUID, to: UUID) -> None:
 @job(name="runs.resume")
 async def resume_run(session: AsyncSession, decision_id: str, answered_at: str) -> None:
     """Start the run that goes on from your answer, unless you took this answer back, or another did."""
-    if not await _hold_whose(session, UUID(decision_id)):
+    asked = select(Run.id).join(Decision, Run.id == cast(Decision.about["run_id"].astext, Uuid))
+    run_id = await session.scalar(asked.where(Decision.id == UUID(decision_id)))
+    if run_id is not None and not await _hold_whose(session, run_id):
         return
     query = select(Decision).where(Decision.id == UUID(decision_id)).with_for_update()
     card = (await session.execute(query)).scalar_one_or_none()
@@ -78,13 +118,22 @@ async def go_on_with_answer(session: AsyncSession, card: Decision) -> None:
     await use_answer(session, card.id, await go_on_from(session, asked, {"answer": answer.content}))
 
 
-async def _hold_whose(session: AsyncSession, decision_id: UUID) -> bool:
+@job(name="runs.go_on_rested")
+async def go_on_rested(session: AsyncSession, run_id: str) -> None:
+    """Start the run that goes on now that a model is back, unless it was stopped, or went on already."""
+    if not await _hold_whose(session, UUID(run_id)):
+        return  # the worker's pass goes on with it
+    run = (await session.execute(select(Run).where(Run.id == UUID(run_id)).with_for_update())).scalar_one_or_none()
+    if run is not None and rests_until(run) is not None:
+        await go_on_from(session, run, {})
+
+
+async def _hold_whose(session: AsyncSession, run_id: UUID) -> bool:
     """Hold what the run is of. False: its task is held by something."""
     from jess.commands.item_work.holding import may_go_on  # noqa: PLC0415 - its cards are raised by runs
 
-    asked = Run.id == cast(Decision.about["run_id"].astext, Uuid)
-    query = select(Run.id, Run.works_for_id).join(Decision, asked).where(Decision.id == decision_id)
-    if (run := (await session.execute(query)).first()) is None:
+    run = (await session.execute(select(Run.id, Run.works_for_id).where(Run.id == run_id))).first()
+    if run is None:
         return True
     if run.works_for_id is not None:
         await session.execute(select(Chat.id).where(Chat.id == run.works_for_id).with_for_update())
@@ -108,7 +157,7 @@ async def go_on_from(session: AsyncSession, asked: Run, given: dict[str, Any]) -
         works_for_id=asked.works_for_id,
         change_set_id=await _goes_on_writing_to(session, asked),
         resumes_run_id=asked.id,
-        state=asked.state | given,
+        state={name: kept for name, kept in asked.state.items() if name != RESTS_UNTIL} | given,
         tainted=asked.tainted,
     )
     run_id = await queue_run(session, job_app.tasks[asked.state["job"]], new)

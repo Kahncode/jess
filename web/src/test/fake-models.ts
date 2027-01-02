@@ -9,6 +9,7 @@ type Choices = Schemas["ChoicesView"];
 type Limit = Schemas["LimitView"];
 
 const model = (id: string, name: string, read: number, written: number, tools = true) => ({
+  place: "openrouter" as const,
   model: id,
   name,
   read_per_million: read,
@@ -39,28 +40,39 @@ export const VOICES: Schemas["VoiceModelView"][] = [
   { model: "cedar/hum", name: "Cedar Hum", per_brief: 0.08, voices: ["one"] },
 ];
 
+/** As a list of picks shows one of OpenRouter's. */
+export const picked = (model: string): Schemas["PickView"] => ({
+  place: "openrouter",
+  model,
+  gone: false,
+  rests_until: null,
+});
+
 const ROLES: Choices["roles"] = [
-  { role: "chat", follows: "main", own: null },
-  { role: "research", follows: "main", own: null },
-  { role: "classifier", follows: "cheap", own: null },
-  { role: "speech_to_text", follows: "cheapest_speech", own: null },
-  { role: "embeddings", follows: null, own: null },
-  { role: "text_to_speech", follows: null, own: null, voice: null },
+  { role: "chat", follows: "main", own: [] },
+  { role: "research", follows: "main", own: [] },
+  { role: "classifier", follows: "cheap", own: [] },
+  { role: "speech_to_text", follows: "cheapest_speech", own: [] },
+  { role: "embeddings", follows: null, own: [] },
+  { role: "text_to_speech", follows: null, own: [], voice: null },
 ];
 
 export const NOTHING_PICKED: Choices = {
-  main: null,
-  cheap: null,
+  main: [],
+  cheap: [],
   cheapest_speech: "cedar/voice",
   roles: ROLES,
-  gone: [],
 };
-export const PICKED: Choices = { ...NOTHING_PICKED, main: "cedar/large", cheap: "cedar/small" };
+export const PICKED: Choices = {
+  ...NOTHING_PICKED,
+  main: [picked("cedar/large")],
+  cheap: [picked("cedar/small")],
+};
 /** With one that reads aloud, so there is Listen. */
 export const READS: Choices = {
   ...PICKED,
   roles: ROLES.map((each) =>
-    each.role === "text_to_speech" ? { ...each, own: "cedar/say", voice: "anna" } : each,
+    each.role === "text_to_speech" ? { ...each, own: [picked("cedar/say")], voice: "anna" } : each,
   ),
 };
 
@@ -106,14 +118,14 @@ const written = (value: unknown) =>
 function keyAnswers(fake: FakeModels): Record<string, Answer> {
   return {
     "GET /api/secrets": () => Response.json(fake.secrets),
-    "POST /api/models/key/fields": () =>
+    "POST /api/models/places/openrouter/fields": () =>
       Response.json({ path: "/api/secure-fields/models", seconds: 600 }),
     "POST /api/secure-fields/models": (_, { body }) => {
       fake.keys.push(body);
       fake.secrets = [secret("or", "OpenRouter key")];
       return Response.json(fake.secrets[0]);
     },
-    "POST /api/models/key/test": () => {
+    "POST /api/models/places/openrouter/test": () => {
       const error = fake.refusals.shift();
       if (error) return Response.json({ error, detail: "" }, { status: 422 });
       fake.list = MODELS;
@@ -161,14 +173,17 @@ export function modelAnswers(fake: FakeModels): Record<string, Answer> {
     "GET /api/models/roles": () => Response.json(fake.choices),
     "PATCH /api/models/roles": (_, { body }) => {
       fake.writes.push(["PATCH /api/models/roles", body]);
-      fake.choices = { ...fake.choices, ...(body as Partial<Choices>) };
+      const firsts = Object.entries(body as Record<string, Schemas["Pick"]>);
+      const lists = firsts.map(([slot, { model }]) => [slot, [picked(model)]] as const);
+      fake.choices = { ...fake.choices, ...Object.fromEntries(lists) };
       return written(fake.choices);
     },
     "PUT /api/models/roles/*": (url, { body }) => {
       fake.writes.push([`PUT ${url.pathname}`, body]);
       const role = url.pathname.split("/").at(-1);
-      const { model: own, voice } = body as { model: string | null; voice?: string };
-      const first = VOICES.find((each) => each.model === own)?.voices[0];
+      const { model: pick, voice } = body as Schemas["RoleModel"];
+      const own = pick ? [picked(pick.model)] : [];
+      const first = VOICES.find((each) => each.model === pick?.model)?.voices[0];
       const roles = fake.choices.roles.map((each) =>
         each.role === role ? { ...each, own, voice: voice ?? first ?? null } : each,
       );

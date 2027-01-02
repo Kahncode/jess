@@ -31,6 +31,7 @@ from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import ChangeSetRow, record_failure, recording
 from jess.commands.mcp.finding.rows import add_found
 from jess.commands.models.listing import keep_listed
+from jess.commands.models.rests import rest
 from jess.commands.models.roles import Role
 from jess.commands.people.looking_back import queue_looking_back
 from jess.commands.planning.starting import start_replan
@@ -54,6 +55,7 @@ from jess.providers.writing import EventContent
 from jess.tools.loaded import Loaded, record_sources
 from shared.approval_contract import Action
 from tests.conftest import signed_in_token
+from tests.fake_openrouter import picked
 from tests.home_desk import COMPUTER
 from tests.import_desk import fill_imports
 from tests.mail_rows import fill_mail
@@ -202,10 +204,10 @@ async def fill(session: AsyncSession) -> None:
     await fill_writing(session)
     await fill_push(session)
     await start_replan(session)
-    await reserve(session, Purpose(Role.CHAT), "example/large", Decimal("0.01"), typed=False)
-    await keep_listed(
-        session, SpeechModel, [{"model": "example/ear", "name": "Ear", "second_price": Decimal("0.00001")}]
-    )
+    await reserve(session, Purpose(Role.CHAT), picked("example/large"), Decimal("0.01"), typed=False)
+    await rest(session, picked("example/large"), "model_busy", None, whole_place=False)
+    ear = {"model": "example/ear", "name": "Ear", "second_price": Decimal("0.00001")}
+    await keep_listed(session, SpeechModel, [ear])
     finder = {"model": "example/finder", "name": "Finder", "read_price": Decimal("0.00001")}
     await keep_listed(session, EmbeddingModel, [finder])
     sayer = {"model": "cedar/sayer", "name": "Sayer", "character_price": 1, "second_price": 0, "voices": ["anna"]}
@@ -215,11 +217,9 @@ async def fill(session: AsyncSession) -> None:
     await idempotency.store(session, "key", b"request", idempotency.StoredResponse(200, "application/json", b"{}"))
     await record_secret_events(session, FakeVault([added(user := await require_user(session)), used(user)]))
     happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
+    updated = {"outcome": "updated", "version": "0.2.0", "from_version": "0.1.0"}
     await record_result(
-        session,
-        ReportedResult(
-            id=uuid.uuid7(), outcome="updated", version="0.2.0", from_version="0.1.0", happened_at=happened_at
-        ),
+        session, ReportedResult.model_validate({"id": uuid.uuid7(), "happened_at": happened_at} | updated)
     )
     undone = {"action": Action.UNDO, "outcome": "done"}
     await record_going_back(session, ReportedGoBack(id=uuid.uuid7(), happened_at=happened_at, **undone))

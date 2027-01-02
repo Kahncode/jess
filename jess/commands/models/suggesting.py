@@ -6,12 +6,12 @@ One is for a better or cheaper model, once a month; the other, for what takes th
 The model's name is the provider's: it is only ever text (`PlainText`), never in the Markdown of the card's line.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any, Self
 from uuid import UUID
 
-from sqlalchemy import select, union_all, update
+from sqlalchemy import literal, select, union_all, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.beside import Beside
@@ -23,11 +23,14 @@ from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Optio
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
 from jess.commands.followers import follow_tables
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
+from jess.commands.models.choosing import PickModels, replace_in
+from jess.commands.models.picks import Pick, chosen_models
 from jess.commands.models.prices import examples
-from jess.commands.models.roles import WORDS, PickModels, Role, SetRoleModel, chosen_models
+from jess.commands.models.roles import WORDS, Role
 from jess.commands.runs.cards import day_words
 from jess.db.model_models import EmbeddingModel, ModelPrice, SpeechModel
 from jess.db.models import Decision
+from shared.models_contract import Place
 
 USE, KEEP = "use", "keep"
 BETTER, ENDING = "models.better", "models.ending"
@@ -54,6 +57,10 @@ def _said(name: str) -> str:
     return name if len(name) <= _NAME_LENGTH else f"{name[: _NAME_LENGTH - 1]}…"
 
 
+def _pick(side: ModelSide) -> Pick:
+    return Pick(place=side.place, model=side.model)
+
+
 def _for(slot: str) -> str:
     """After a model's name: "as your main model", "for drafting"."""
     return f"as your {slot} model" if slot in _SLOTS else f"for {WORDS[Role(slot)]}"
@@ -71,13 +78,10 @@ class UseSuggested(Command[None]):
         if card is None or card.kind not in (BETTER, ENDING) or card.about is None:
             raise NotAboutModelsError
         about = ModelBeside.model_validate(card.about)
-        if (await chosen_models(session)).get(about.slot) != about.yours.model:
+        if _pick(about.yours) not in (await chosen_models(session)).get(about.slot, []):
             raise ModelChangedSinceError
-        if about.slot in _SLOTS:
-            done = await PickModels.model_validate({about.slot: about.other.model}).apply(session)
-        else:
-            done = await SetRoleModel(role=Role(about.slot), model=about.other.model).apply(session)
-        return Done(done.summary, None)
+        name = await replace_in(session, about.slot, _pick(about.other), _pick(about.yours), None)
+        return Done(f"Use {name} {_for(about.slot)}", None)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -164,7 +168,7 @@ async def suggest_instead(session: AsyncSession, about: ModelBeside, zone: tzinf
     await execute(session, card, actor=Actor.JESS)
 
 
-async def declined(session: AsyncSession) -> dict[str, ModelSide]:
+async def declined(session: AsyncSession) -> dict[Pick, ModelSide]:
     """The models you said no to, each as it was when you last did."""
     query = select(Decision.about, Decision.answer).where(
         Decision.kind == BETTER,
@@ -175,20 +179,21 @@ async def declined(session: AsyncSession) -> dict[str, ModelSide]:
     for about, answer in await session.execute(query.order_by(Decision.created_at, Decision.id)):
         if answer is None or answer.get("option") == KEEP:
             other = ModelBeside.model_validate(about).other
-            found[other.model] = other
+            found[_pick(other)] = other
     return found
 
 
-async def _ends(session: AsyncSession) -> dict[str, date | None]:
+async def _ends(session: AsyncSession) -> dict[Pick, date | None]:
     """When each model of the lists ends, if it does."""
-    tables = (ModelPrice, SpeechModel, EmbeddingModel)
-    return dict((await session.execute(union_all(*(select(it.model, it.ends_on) for it in tables)))).all())
+    rest = (select(literal(Place.OPENROUTER.value), it.model, it.ends_on) for it in (SpeechModel, EmbeddingModel))
+    rows = await session.execute(union_all(select(ModelPrice.place, ModelPrice.model, ModelPrice.ends_on), *rest))
+    return {Pick(place=Place(place), model=model): ends_on for place, model, ends_on in rows.all()}
 
 
-def _is_over(kind: str, about: ModelBeside, picked: str | None, ends: Mapping[str, date | None]) -> bool:
+def _is_over(kind: str, about: ModelBeside, picked: Sequence[Pick], ends: Mapping[Pick, date | None]) -> bool:
     """You no longer use the model, its end came or was taken back, or the other one can't take its place any more."""
-    yours, other = about.yours.model, about.other.model
-    if picked != yours or other not in ends or ends[other] is not None:
+    yours, other = _pick(about.yours), _pick(about.other)
+    if yours not in picked or other in picked or other not in ends or ends[other] is not None:
         return True
     # One that left the list is still to replace
     return yours in ends and (ends[yours] is None) == (kind == ENDING)
@@ -202,7 +207,7 @@ async def _close_over(session: AsyncSession) -> None:
     picked, ends = await chosen_models(session), await _ends(session)
     for card in cards:
         about = ModelBeside.model_validate(card.about)
-        if not _is_over(card.kind, about, picked.get(about.slot), ends):
+        if not _is_over(card.kind, about, picked.get(about.slot, []), ends):
             continue
         # Never a no: it is no longer a question
         await close(session, card, DecisionState.EXPIRED, None)
@@ -231,7 +236,7 @@ class CloseSuggestions(Command[None]):
 async def _example(session: AsyncSession, ends_on: date | None = None) -> ModelBeside:
     main, other = await examples(session)
     await execute(session, PickModels(main=main), actor=Actor.YOU)
-    yours, its = (ModelSide(model=each, name=each) for each in (main, other))
+    yours, its = (ModelSide(place=each.place, model=each.model, name=each.model) for each in (main, other))
     return ModelBeside(slot="main", yours=yours, other=its, better=False, costs_less=True, ends_on=ends_on)
 
 

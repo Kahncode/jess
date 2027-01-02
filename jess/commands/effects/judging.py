@@ -5,7 +5,7 @@ from collections.abc import Awaitable
 from uuid import UUID
 
 from pydantic_ai.models import Model
-from pydantic_ai.models.openrouter import OpenRouterModelSettings
+from pydantic_ai.settings import ModelSettings
 
 from jess.assistant import assistant_name
 from jess.commands.costs.ledger import Purpose
@@ -17,7 +17,7 @@ from jess.jobs import Work
 from jess.settings import get_settings
 from shared.core.logging import get_logger
 
-SETTINGS = OpenRouterModelSettings(max_tokens=200, openrouter_reasoning={"effort": "none"})
+SETTINGS = ModelSettings(max_tokens=200, thinking=False)
 
 
 async def in_time[T](answer: Awaitable[T], seconds: float, check: str) -> T | None:

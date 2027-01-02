@@ -1,40 +1,31 @@
 """
-OpenRouter's key (tech §4.3, §6.1): a secret of no connection, which only ever goes to OpenRouter's host.
+The keys of the places models come from (tech §4.3, §6.1): secrets of no connection, each for its place's host alone.
 
-Unlike the Google Maps key it is tested once saved, by one request through the broker that says whether the service
-takes it: the same test ticks it off the reconnect checklist. Setting it up also asks whether it has credit left.
+Unlike the Google Maps key each is tested once saved, by one request through the broker that says whether the service
+takes it: the same test ticks it off the reconnect checklist. Setting up OpenRouter's also asks whether it has credit.
 """
 
+from functools import partial
 from http import HTTPStatus
 from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
+from jess.commands.models.places import ABOUT, place_key
+from jess.commands.models.rests import wake_place
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.inventory import SecretView, read_secret
-from jess.commands.secrets.reconnect import KeyRefusedError, lost_secret, needs_secret, register_test, try_secret
+from jess.commands.secrets.reconnect import KeyRefusedError, lost_secret, register_test, try_secret
 from jess.commands.secrets.refusals import NoAnswerError, SecretNotFoundError
-from jess.db.secret_models import SecretRow
 from jess.db.user import require_user
 from shared.forward_contract import ForwardRequest, ForwardResponse
-from shared.models_contract import MODELS_CONNECTION, MODELS_HOST
-from shared.secrets_contract import Kind, OpenedField, SecretDetails
+from shared.models_contract import Place
+from shared.secrets_contract import OpenedField
 
-API = f"https://{MODELS_HOST}/api/v1"
-NEEDS_KEY = needs_secret(MODELS_CONNECTION, "the OpenRouter key")
-_DETAILS = SecretDetails(
-    name="OpenRouter key",
-    purpose="For my models",
-    kind=Kind.API_KEY,
-    connection=MODELS_CONNECTION,
-    standalone=True,
-    allowed_hosts=[MODELS_HOST],
-    get_again="OpenRouter, Keys, Create key",
-)
-_HELD = SecretRow.missing_since.is_(None) | SecretRow.back_at.is_not(None)
+# What costs nothing to read, and says whether the key is taken
+_TEST_PATHS = {Place.OPENROUTER: "/key", Place.OPENAI: "/models", Place.ANTHROPIC: "/v1/models"}
 
 
 class NoCreditLeftError(CommandError):
@@ -70,32 +61,33 @@ class _Answer[T](BaseModel):
     data: T
 
 
-async def models_key(session: AsyncSession) -> UUID | None:
-    """The key in use; None without one, or while the vault has lost it."""
-    ours = (SecretRow.connection == MODELS_CONNECTION) & (SecretRow.kind == Kind.API_KEY)
-    query = select(SecretRow.id).where(ours, _HELD).order_by(SecretRow.id.desc()).limit(1)
-    return (await session.execute(query)).scalar_one_or_none()
-
-
-async def open_key_field(session: AsyncSession, client: SecretsClient) -> OpenedField:
-    """A secure field for the key: in place of the one there is, or of the one the vault lost."""
+async def open_key_field(session: AsyncSession, client: SecretsClient, place: Place) -> OpenedField:
+    """A secure field for the place's key: in place of the one there is, or of the one the vault lost."""
     user = await require_user(session)
-    if (held := await models_key(session)) is not None:
+    if (held := await place_key(session, place)) is not None:
         return await client.open_replacement(user, held, None)
-    return await client.open_field(user, _DETAILS, await lost_secret(session, MODELS_CONNECTION))
+    return await client.open_field(user, ABOUT[place].details, await lost_secret(session, place.value))
 
 
-async def ask_provider(client: SecretsClient, user: UUID, secret_id: UUID, path: str) -> ForwardResponse:
-    """Read something of OpenRouter's, whole, with the key."""
+async def ask_place(client: SecretsClient, user: UUID, place: Place, secret_id: UUID, path: str) -> ForwardResponse:
+    """Read something of the place's, whole, with its key."""
+    about = ABOUT[place]
     request = ForwardRequest(
-        user=user, connection=MODELS_CONNECTION, secret_id=secret_id, method="GET", url=f"{API}{path}"
+        user=user,
+        connection=place.value,
+        secret_id=secret_id,
+        method="GET",
+        url=f"{about.api}{path}",
+        headers=dict(about.headers or {}),
+        secret_header=about.header,
+        secret_prefix=about.prefix,
     )
     return await client.forward(request)
 
 
-async def key_works(client: SecretsClient, user: UUID, secret: SecretView) -> bool:
-    """The test call: OpenRouter says what the key may do, and nothing is spent."""
-    answer = await ask_provider(client, user, secret.id, "/key")
+async def key_works(place: Place, client: SecretsClient, user: UUID, secret: SecretView) -> bool:
+    """The test call: the place says whether it takes the key, and nothing is spent."""
+    answer = await ask_place(client, user, place, secret.id, _TEST_PATHS[place])
     if answer.status in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
         return False
     if answer.status != HTTPStatus.OK:
@@ -103,14 +95,16 @@ async def key_works(client: SecretsClient, user: UUID, secret: SecretView) -> bo
     return True
 
 
-register_test(MODELS_CONNECTION, key_works)
+_TESTS = {place: partial(key_works, place) for place in Place}
+for _place, _test in _TESTS.items():
+    register_test(_place.value, _test)
 
 
 async def _said[T: BaseModel](
     client: SecretsClient, user: UUID, secret: SecretView, path: str, of: type[T]
 ) -> T | None:
     """What OpenRouter says there; None when it doesn't: an organization's credit is for its admins' keys alone."""
-    answer = await ask_provider(client, user, secret.id, path)
+    answer = await ask_place(client, user, Place.OPENROUTER, secret.id, path)
     if answer.status != HTTPStatus.OK:
         return None
     try:
@@ -119,9 +113,8 @@ async def _said[T: BaseModel](
         return None
 
 
-async def check_credit(session: AsyncSession, client: SecretsClient, secret: SecretView) -> None:
+async def _check_credit(client: SecretsClient, user: UUID, secret: SecretView) -> None:
     """Refuse a key that can pay for nothing, when OpenRouter says so: nothing is spent to know."""
-    user = await require_user(session)
     key = await _said(client, user, secret, "/key", _Key)
     if key is not None and key.limit_remaining is not None and key.limit_remaining <= 0:
         raise KeyLimitReachedError
@@ -130,13 +123,22 @@ async def check_credit(session: AsyncSession, client: SecretsClient, secret: Sec
         raise NoCreditLeftError
 
 
-async def try_key(session: AsyncSession, client: SecretsClient) -> SecretView:
-    """Try the key now. KeyRefusedError: OpenRouter doesn't take it; SecretNotFoundError: there is none."""
-    if (held := await models_key(session)) is None:
-        if (lost := await lost_secret(session, MODELS_CONNECTION)) is None:
-            raise SecretNotFoundError
-        return await try_secret(session, client, lost)
-    secret = await read_secret(session, held)
-    if not await key_works(client, await require_user(session), secret):
-        raise KeyRefusedError
+async def try_key(session: AsyncSession, client: SecretsClient, place: Place) -> SecretView:
+    """
+    Try the place's key now: once it works, its models are called again at once.
+
+    KeyRefusedError: the place doesn't take it; SecretNotFoundError: there is none.
+    """
+    user = await require_user(session)
+    if (held := await place_key(session, place)) is not None:
+        secret = await read_secret(session, held)
+        if not await key_works(place, client, user, secret):
+            raise KeyRefusedError
+    elif (lost := await lost_secret(session, place.value)) is not None:
+        secret = await try_secret(session, client, lost)
+    else:
+        raise SecretNotFoundError
+    if place is Place.OPENROUTER:
+        await _check_credit(client, user, secret)
+    await wake_place(session, place)
     return secret

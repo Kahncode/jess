@@ -26,6 +26,9 @@ await queue_run(session, compare, new)
   starts the same job again from there, so return it as it is.
   - `attempt` (`jess/agents/background.py`) is the same without the end written for you: a job that ends its run itself,
     with what it writes, returns None.
+  - It returns `Parked` too when every model rests, with `until`: a job that ends its run itself ends it with `park`
+    (`jess/commands/runs/parking.py`), which plans the run that goes on. A task with `parks=False` gets the
+    `ModelsRestError` instead, for what tries again in its own way.
   - When a spending limit stops one, `held.state` has where it was, or None when no model had answered yet: end the run
     with it and the job's name as `job`, and `go_on_from` starts the next from there.
   - A `Telling` (`jess/agents/telling.py`) as the task's `watcher` keeps what the run says it is at.

@@ -3,6 +3,7 @@
 // write. Every write is recorded in `sent`.
 
 import type { Schemas } from "@/api/client";
+import type { Place } from "@/routes/projects/places";
 import type { Answer, Sent } from "@/test/fakes";
 import { FakeTimes, type TimeWrite } from "@/test/fake-times";
 
@@ -15,7 +16,7 @@ interface Stored extends Item {
   jess_at_work: Schemas["JessAtWork"] | null;
   jess_made: Schemas["JessMade"] | null;
   jess_paused_since: string | null;
-  place?: Schemas["PlaceView"] | null;
+  place?: Place | null;
   people?: Schemas["NamedPerson"][];
 }
 
@@ -69,8 +70,7 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
 }
 
 const OPEN = new Set(["not_started", "planned", "in_progress", "waiting", "paused"]);
-type Named = Pick<Schemas["PlaceView"], "source"> &
-  Partial<Schemas["PlaceView"]> & { typed?: string };
+type Named = Pick<Place, "source"> & Partial<Place> & { typed?: string };
 
 export class FakeItems {
   readonly items = new Map<string, Stored>();

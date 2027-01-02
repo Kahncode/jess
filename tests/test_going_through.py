@@ -270,6 +270,7 @@ async def test_a_model_that_fails_is_asked_again_later(desk: SortingMail) -> Non
     failed = (await desk.run("SELECT state, next_try_at IS NOT NULL FROM source_reviews")).one()
     assert tuple(failed) == ("failed", True)
     await desk.run("UPDATE source_reviews SET next_try_at = now()")
+    await desk.run("DELETE FROM model_rests")
     await desk.run("UPDATE procrastinate_jobs SET scheduled_at = now() WHERE status = 'todo'")
     await go(desk, Found("van must be booked", "Book the van"))
     assert len(await desk.cards(CARD)) == 1

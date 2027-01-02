@@ -212,8 +212,12 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | `GET /api/costs/limits` | [the models' costs](models.md#models-and-costs) |
 | `PUT /api/costs/limits` | [the models' costs](models.md#models-and-costs) |
 | `GET /api/models` | [the models](models.md#models-and-costs) |
-| `POST /api/models/key/fields` | [the models](models.md#models-and-costs) |
-| `POST /api/models/key/test` | [the models](models.md#models-and-costs) |
+| `GET /api/models/places` | [the models](models.md#models-and-costs) |
+| `POST /api/models/places/{place}/fields` | [the models](models.md#models-and-costs) |
+| `POST /api/models/places/{place}/test` | [the models](models.md#models-and-costs) |
+| `POST /api/models/lists/{slot}` | [the models](models.md#models-and-costs) |
+| `PUT /api/models/lists/{slot}` | [the models](models.md#models-and-costs) |
+| `POST /api/models/lists/{slot}/remove` | [the models](models.md#models-and-costs) |
 | `GET /api/models/roles` | [the models](models.md#models-and-costs) |
 | `PATCH /api/models/roles` | [the models](models.md#models-and-costs) |
 | `PUT /api/models/roles/{role}` | [the models](models.md#models-and-costs) |
