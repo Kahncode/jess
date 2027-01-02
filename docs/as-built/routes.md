@@ -163,6 +163,7 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | `GET /api/travel/{id}/ways` | [travel blocks](travel.md#travel-blocks) |
 | `GET /api/travel-rules` | [travel times](travel.md#travel-times) |
 | `PATCH /api/travel-rules` | [travel times](travel.md#travel-times) |
+| Under `/api/trips` | [your trips](trips.md#on-screen) |
 | `GET /api/windows` | [when things may happen](scheduling.md) |
 | `POST /api/windows` | [when things may happen](scheduling.md) |
 | `PUT /api/windows/{id}` | [when things may happen](scheduling.md) |

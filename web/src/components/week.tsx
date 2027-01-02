@@ -12,7 +12,7 @@ import type { AcrossEntry, WeekProps } from "@/components/week-types";
 export type { AcrossEntry, Band, TimedEntry, WeekDay, WeekEntry, WeekProps } from "./week-types";
 
 // Pixels an hour takes
-const HOUR = { week: 45, day: 54 };
+const HOUR = { week: 45, day: 54, few: 40 };
 
 function AcrossTop({
   across,
@@ -132,6 +132,23 @@ export function Week(week: WeekProps) {
         <Columns {...week} scale={HOUR.week} />
       </div>
     </section>
+  );
+}
+
+/** A few days side by side, to show what they would be like (plan-time-off.js). */
+export function Days(week: Omit<WeekProps, "across">) {
+  const { days } = week;
+  const style = { gridTemplateColumns: `48px repeat(${String(days.length)}, minmax(0, 1fr))` };
+  return (
+    <div className="p-days" style={style}>
+      <div />
+      {days.map((day) => (
+        <b key={day.day} className="small" aria-hidden="true">
+          {day.name}
+        </b>
+      ))}
+      <Columns {...week} across={[]} scale={HOUR.few} />
+    </div>
   );
 }
 

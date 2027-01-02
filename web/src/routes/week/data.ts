@@ -64,6 +64,11 @@ export const daysQuery = (first: string) =>
       "travel_blocks",
       "items",
       "settings",
+      "trips",
+      "time_off",
+      "holiday_calendars",
+      "holidays_left_out",
+      "holidays_worked",
     ],
   });
 

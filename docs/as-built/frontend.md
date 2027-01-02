@@ -101,6 +101,9 @@ call behind it.
   among them, with `Intl`, in the browser's language or `en-<region>` with the region override; ESLint refuses `Intl`
   and `toLocale…String` elsewhere, except in `web/src/lib/say-date.ts`, which says the dates of what is read aloud in
   words, and `web/src/lib/time-zones.ts`, which compares the clocks of time zones.
+  - It writes by the device's clock, which is read again when the app comes back into view, so Today is in the zone you
+    are in. The Week and a trip's page write each moment by the clock of where you will be then
+    ([Trips](trips.md#on-screen)).
   - The app reports its language and time zone when they differ from what the server has (`web/src/shell/device.ts`),
     and in the same way what names it in Settings, Devices (`web/src/shell/this-device.ts`): the model where Chromium
     gives it, an iPad whose Safari says it is a Mac, Brave, and whether it was opened installed. All of it is best

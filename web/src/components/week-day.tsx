@@ -130,7 +130,14 @@ export function Column({ day, at, end, landing, column, ...drawn }: ColumnProps)
         const [from, to] = [Math.max(band.from, start), Math.min(band.to, end)];
         const place = { top: px((from - start) * scale), height: px((to - from) * scale) };
         return (
-          from < to && <div key={band.id} className="p-window" title={band.name} style={place} />
+          from < to && (
+            <div
+              key={band.id}
+              className={band.off ? "p-blocked" : "p-window"}
+              title={band.name}
+              style={place}
+            />
+          )
         );
       })}
       {day.entries.map((entry) => (

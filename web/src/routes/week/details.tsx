@@ -5,13 +5,15 @@ import { Button } from "@/components/button";
 import { ActionIcon } from "@/components/icon";
 import { Outside } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
-import type { Clash, Entry } from "./arrange";
+import { AwayDetails, OffDetails } from "@/routes/trips/beside-week";
+import { useHomeFormat } from "@/routes/trips/zones";
+import { type Clash, daysOf, type Entry, timesOf } from "./arrange";
 import { BlockPane } from "./block-pane";
 import { MeetingNotes } from "./meeting-notes";
 import { Facts, Head } from "./pane-parts";
 import { TripPane } from "./trip-pane";
 import type { MovingBlocks } from "./use-moving";
-import { dayName, readAt } from "./words";
+import { dayName, hoursOf, readAt, whenOf } from "./words";
 
 type EventEntry = Extract<Entry, { kind: "google" }>;
 
@@ -33,6 +35,16 @@ function Description({ entry: { event } }: { entry: EventEntry }) {
       {words}
     </Outside>
   );
+}
+
+/** Its time at home, when it is another there. */
+function useAtHome(entry: EventEntry): string | null {
+  const format = useFormat();
+  const home = useHomeFormat();
+  const [there, here] = [whenOf(entry, format), whenOf(entry, home)];
+  if (timesOf(entry) === null || there === here) return null;
+  const sameDay = daysOf(entry, format).first === daysOf(entry, home).first;
+  return sameDay ? hoursOf(entry, home) : here;
 }
 
 function EventDetails({ entry, now }: { entry: EventEntry; now: Date }) {
@@ -57,6 +69,7 @@ function EventDetails({ entry, now }: { entry: EventEntry; now: Date }) {
       {event.notes && <MeetingNotes notes={event.notes} />}
       <Facts
         facts={[
+          ["At home", useAtHome(entry)],
           ["Calendar", calendar?.name],
           ["Account", calendar?.account === calendar?.name ? null : calendar?.account],
           ["Where", event.place.trim()],
@@ -116,6 +129,8 @@ export interface DetailsProps {
 
 export function Details({ entry, entries, onOpen, clashes, ...shared }: DetailsProps) {
   if (entry.kind === "google") return <EventDetails entry={entry} now={shared.now} />;
+  if (entry.kind === "away") return <AwayDetails entry={entry} />;
+  if (entry.kind === "off") return <OffDetails entry={entry} />;
   if (entry.kind === "ghost") return <GhostDetails entry={entry} onOpen={onOpen} />;
   if (entry.kind === "travel")
     return <TripPane key={entry.id} entry={entry} entries={entries} now={shared.now} />;

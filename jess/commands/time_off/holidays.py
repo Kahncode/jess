@@ -7,6 +7,7 @@ A date you said you work is left out alone. Only the planner reads them: nothing
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from uuid import UUID
 
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +29,8 @@ class Holiday:
     name: str
     starts_on: date
     ends_on: date
+    # What says it in Jess's copy: one event for each account that has the calendar
+    event_ids: tuple[UUID, ...]
 
 
 async def read_holidays(session: AsyncSession, first: date, last: date) -> list[Holiday]:
@@ -36,20 +39,22 @@ async def read_holidays(session: AsyncSession, first: date, last: date) -> list[
     off = exists().where(HolidayCalendar.calendar_id == calendar.external_id, ~HolidayCalendar.is_on)
     left_out = exists().where(out.calendar_id == calendar.external_id, func.lower(out.name) == func.lower(event.title))
     query = (
-        select(calendar.external_id, event.title, event.starts_on, event.ends_on)
-        .distinct()
+        select(calendar.external_id, event.title, event.starts_on, event.ends_on, func.array_agg(event.id))
         .join(calendar, calendar.id == event.calendar_id)
         .where(calendar.external_id.endswith(SHARED, autoescape=True), ~off, ~left_out)
         .where(event.starts_on <= last, event.ends_on > first)
+        .group_by(calendar.external_id, event.title, event.starts_on, event.ends_on)
         .order_by(event.starts_on, calendar.external_id, event.title)
     )
     rows = (await session.execute(query)).all()
     worked = set((await session.execute(select(HolidayWorked.day))).scalars()) if rows else set[date]()
     found = []
-    for calendar_id, name, starts_on, ends_on in rows:
+    for calendar_id, name, starts_on, ends_on, ids in rows:
         if starts_on is None or ends_on is None:
             continue  # the query has none
-        found += [Holiday(calendar_id, name, *each) for each in _without(starts_on, ends_on, worked)]
+        found += [
+            Holiday(calendar_id, name, *each, tuple(sorted(ids))) for each in _without(starts_on, ends_on, worked)
+        ]
     return found
 
 

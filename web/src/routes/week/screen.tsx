@@ -4,6 +4,7 @@ import { createRoute } from "@tanstack/react-router";
 
 import { frameRoute } from "@/shell/frame-route";
 import type { Screen } from "@/shell/registry";
+import { tripRoute } from "@/routes/trips/route";
 import { parseSearch } from "./search";
 import { WeekScreen } from "./week";
 
@@ -19,4 +20,5 @@ const weekRoute = createRoute({
 export const weekScreen = {
   entry: { label: "Week", to: "/week", icon: "cal", place: "tab", order: 30 },
   route: weekRoute,
+  more: [tripRoute],
 } satisfies Screen;

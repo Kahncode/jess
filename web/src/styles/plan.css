@@ -183,6 +183,7 @@
 .p-hours span { position: absolute; right: 8px; transform: translateY(-50%); white-space: nowrap; }
 .p-col { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(transparent 0 calc(var(--hour) - 1px), color-mix(in oklab, var(--line) 70%, transparent) calc(var(--hour) - 1px) var(--hour)); min-width: 0; }
 .p-window { position: absolute; inset-inline: 0; background: color-mix(in oklab, var(--accent) 8%, transparent); }
+.p-blocked { position: absolute; inset-inline: 0; background: var(--paper-sunken); }
 .p-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--ink); z-index: 3; pointer-events: none; }
 .p-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
 
@@ -201,6 +202,8 @@
 :is(.p-event, .p-allday).jess { background: var(--paper-raised); border: 1.5px solid var(--accent); }
 :is(.p-event, .p-allday).jess:hover { background: var(--accent-soft); }
 :is(.p-event, .p-allday).jess.done { border-color: var(--line); background: var(--paper); color: var(--ink-muted); }
+.p-allday.away { background: var(--accent-soft); }
+.p-allday.off { background: var(--paper-sunken); }
 .p-event.travel { border-color: var(--line); background-color: var(--paper-raised); }
 .p-event.travel .p-label { background: var(--paper-raised); padding: 0 4px; border-radius: 3px; align-self: flex-start; max-width: 100%; }
 .p-event.ghost { border: 1.5px dashed var(--ink-muted); background: none; color: var(--ink-muted); text-decoration: line-through; }
@@ -223,10 +226,23 @@
 .p-strip button { font: inherit; font-size: 14px; line-height: 18px; border: 0; background: none; color: var(--ink-muted); border-radius: var(--radius); min-height: 48px; padding: 4px 0; display: grid; justify-items: center; align-content: center; cursor: pointer; }
 .p-strip b { color: var(--ink); font-weight: 600; font-size: 16px; line-height: 20px; }
 .p-strip button[aria-pressed="true"] { background: var(--accent-soft); }
+.p-strip i { width: 16px; height: 3px; border-radius: 2px; }
+.p-strip .off-mark { background: var(--ink-muted); }
+.p-strip .trip-mark { background: var(--accent); }
 .p-sheet { position: sticky; bottom: -16px; margin: 0 -16px -16px; z-index: var(--layer-dropdown); background: var(--paper-raised); border-top: 1px solid var(--line); box-shadow: var(--shadow-modal); padding: 16px; max-height: 70dvh; overflow: auto; }
 .p-sheet > .btn { position: absolute; top: 16px; right: 16px; }
 .p-sheet .p-main > :first-child { padding-right: 56px; }
 .p-panetitle:focus { outline: 0; }
+
+/* A trip: what it changes, beside three of its days */
+.p-split.away { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.p-rules { margin: 0; display: grid; grid-template-columns: 148px minmax(0, 1fr); overflow-wrap: anywhere; }
+.p-rules dt, .p-rules dd { margin: 0; padding: 9px 0; border-top: 1px solid var(--line); }
+.p-rules dt { color: var(--ink-muted); }
+.p-rules .allow { display: flex; }
+.p-preview { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.p-days { display: grid; gap: 6px 0; }
+.p-days > b { padding-left: 8px; }
 
 /* What a replan did, and what didn't fit */
 .p-left-out { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -245,6 +261,11 @@
   .p-scroller { padding: 0; overflow: visible; }
   .p-full > * + * { margin-top: 24px; }
   .p-split.three > .p-views { display: none; }
+  .p-split.away > * + * { margin-top: 24px; }
+  .p-rules { grid-template-columns: minmax(0, 1fr); }
+  .p-rules dt { padding-bottom: 0; font-size: 14px; line-height: 20px; }
+  .p-rules dd { border-top: 0; padding-top: 0; }
+  .p-rules .allow { min-height: 44px; align-items: center; }
   :is(.p-phone-day, .p-weekpane) .btn { min-height: 44px; min-width: 44px; }
   .p-small > .btn.p-square { min-height: 44px; min-width: 44px; }
   .p-objective { min-height: 44px; }
