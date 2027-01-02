@@ -55,6 +55,8 @@ class ReplyWork(BaseModel):
     # In US dollars, with theirs
     cost: Decimal
     seconds: float | None
+    # The address of the app the last of its tools opened for you, such as a list with its filter
+    opens: str | None
     # It is what work handed over reports, not a turn's
     background: bool
     # When Jess prepared it, before this chat was opened at its task's time. None: it was said as it was made
@@ -245,8 +247,8 @@ async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
     started = await read_started(session, chat_id)
     pictures = await picture_refs(session, chat_id)
     took = await lasted(session, chat_id)
-    tools = await _tools(session, chat_id)
-    return [_message(row, tools, pictures, started, took) for row in rows]
+    tools, opened = await _tools(session, chat_id), await _opened(session, chat_id)
+    return [_message(row, tools, opened, pictures, started, took) for row in rows]
 
 
 async def _tools(session: AsyncSession, chat_id: UUID) -> dict[UUID, list[ToolUsed]]:
@@ -263,9 +265,18 @@ async def _tools(session: AsyncSession, chat_id: UUID) -> dict[UUID, list[ToolUs
     return tools
 
 
-def _message(
+async def _opened(session: AsyncSession, chat_id: UUID) -> dict[UUID, str]:
+    """By the turn: the address the last of its tools opened."""
+    behind = runs_behind(chat_id)
+    calls = select(behind.c.said_by, ToolCall.opens).join(ToolCall, ToolCall.run_id == behind.c.id)
+    calls = calls.where(ToolCall.opens.is_not(None)).order_by(ToolCall.id)
+    return {turn_id: opens for turn_id, opens in (await session.execute(calls)).all() if opens}
+
+
+def _message(  # noqa: PLR0913, PLR0917 - what each part of it is read from
     row: Row[Message, Any, bool],
     tools: dict[UUID, list[ToolUsed]],
+    opened: dict[UUID, str],
     pictures: dict[UUID, list[PictureRef]],
     started: dict[UUID, Started],
     took: dict[UUID, float],
@@ -289,6 +300,7 @@ def _message(
             cost=run.cost + theirs.cost,
             seconds=took.get(run.id),
             background=run.works_for_id is not None,
+            opens=opened.get(run.id),
             prepared_at=run.finished_at if run.chat_id is None and run.works_for_id is None else None,
             change_set_id=run.change_set_id if changed else None,
         )

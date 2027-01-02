@@ -80,6 +80,8 @@ RUN_COMMANDS = frozenset(
         # What another agent of yours asked for in its chat, as the key's own and by its rights (tech §1.20)
         "agents.add_item",
         "agents.update_item",
+        # A view you asked for, once you say to keep it
+        "views.keep",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",
@@ -176,6 +178,8 @@ class Result:
     content: BaseModel
     # The card it raised for you
     decision_id: UUID | None = None
+    # The address of the app it opens for you, which only code writes: `/projects?…`
+    opens: str | None = None
     # What the program it ran printed, for Show work: the model reads `content` alone
     output: str | None = None
     # It hasn't ended: `content` is only for the record

@@ -117,6 +117,7 @@ FILLING = [
     "updates.offer",
     "work.offer",
     "workspaces.more_room",
+    "views.keep",
     "writing.add_part",
     "trips.add",  # last: the project it makes would be one of the review's above
 ]
