@@ -1,8 +1,8 @@
 """
 Jobs, scripts and skills of an import: in parts of one kind, and how far the writing of each is
 
-Revision ID: 0127
-Revises: 0126
+Revision ID: 0128
+Revises: 0127
 Create Date: 2026-12-31
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0127"
-down_revision: str | None = "0126"
+revision: str = "0128"
+down_revision: str | None = "0127"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
