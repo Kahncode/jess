@@ -7,6 +7,7 @@ columns. What seems to give Jess orders is left out, and has a card of its own. 
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -28,9 +29,9 @@ from jess.commands.importing.becoming import (
     NewQuestion,
     NewThing,
     PartKind,
+    is_out,
     left_out,
 )
-from jess.commands.importing.becoming import Outcome as Proposal
 from jess.commands.importing.columns import Columns, Row, tasks_of
 from jess.commands.importing.dealing import dealt, moved
 from jess.commands.importing.failing import failed_with
@@ -84,6 +85,7 @@ class PartAtWork:
     pieces: list[ImportPiece]
     came: dict[UUID, Came]
     now: str
+    at: datetime
     name: str
     working: WorkingText
     told: str
@@ -118,14 +120,15 @@ async def _go(held_run: HeldRun) -> Outcome:
     async with held_run.record.transaction() as session:
         if (part := await _mine(session, held_run)) is None:
             return Outcome(result=RunResult.SILENT, output="It isn't to go through any more")
-        pieces = await pieces_of(session, part.id)
+        pieces, at = await pieces_of(session, part.id), await database_now(session)
         this = PartAtWork(
             held_run,
             await get_import(session, part.import_id),
             part,
             pieces,
             await came_from(session, pieces),
-            await about_now(session, await database_now(session)),
+            await about_now(session, at),
+            at,
             await assistant_name(session, get_settings().data.root),
             await read_text(session, None),
             await how_to_work(session, None),
@@ -133,6 +136,10 @@ async def _go(held_run: HeldRun) -> Outcome:
     texts = await texts_of(this.row.id, pieces)
     if part.kind == PartKind.NOTES:
         found = _Found(await go_through_notes(this, texts))
+    elif part.kind == PartKind.WORK:
+        from jess.commands.importing.work_run import go_through_work  # noqa: PLC0415 - tools use the commands
+
+        found = _Found(await go_through_work(this, texts))
     elif part.columns is not None:
         found = await _rows(this, Columns.model_validate(part.columns), texts)
     else:
@@ -182,22 +189,18 @@ async def _files(this: PartAtWork, texts: dict[UUID, str | None]) -> _Found:
     return _once(found, this)
 
 
-def _is_out(thing: NewThing) -> bool:
-    return thing.outcome == Proposal.LEFT_OUT
-
-
 def _once(found: _Found, this: PartAtWork) -> _Found:
     """A file read in several goes: left out only when nothing came of any."""
-    made = {piece_id for each in found.things if not _is_out(each) for piece_id in each.piece_ids}
+    made = {piece_id for each in found.things if not is_out(each) for piece_id in each.piece_ids}
     seen: set[UUID] = set()
     kept: list[NewThing] = []
     for each in found.things:
-        if _is_out(each) and (each.piece_ids[0] in made or each.piece_ids[0] in seen):
+        if is_out(each) and (each.piece_ids[0] in made or each.piece_ids[0] in seen):
             continue
         seen |= set(each.piece_ids)
         kept.append(each)
     # What was made comes first, as the questions count it
-    kept.sort(key=_is_out)
+    kept.sort(key=is_out)
     return _Found(settled(kept, this.pieces, this.came), found.questions)
 
 
@@ -284,7 +287,7 @@ async def _read(this: PartAtWork, some: Sequence[tuple[UUID, str]], found: _Foun
     elif said is not None:
         things, questions = tasks_as_things(said, pieces, known)
         # The answers count the tasks from the first of this call
-        before = sum(not _is_out(each) for each in found.things)
+        before = sum(not is_out(each) for each in found.things)
         found.questions += [moved(each, lambda at: at + before) for each in questions]
         found.things += things
     found.things += [left_out([each], HELD) for each in held_back]

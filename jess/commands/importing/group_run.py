@@ -18,7 +18,7 @@ from jess.commands.brain.page import Page
 from jess.commands.decisions.views import database_now
 from jess.commands.going_through.knowing import about_now
 from jess.commands.importing import in_chat
-from jess.commands.importing.becoming import GONE_THROUGH, PartKind
+from jess.commands.importing.becoming import PartKind
 from jess.commands.importing.columns import Row, above_each
 from jess.commands.importing.failing import failed_with
 from jess.commands.importing.grouping import (
@@ -58,9 +58,7 @@ _WORDS = {
     PartKind.TASKS: ("task part", "task parts"),
     PartKind.RULES: ("part on how to work with you", "parts on how to work with you"),
     PartKind.NOTES: ("part of notes", "parts of notes"),
-    PartKind.JOBS: ("part of scheduled jobs", "parts of scheduled jobs"),
-    PartKind.SCRIPTS: ("part of scripts", "parts of scripts"),
-    PartKind.SKILLS: ("part of skills", "parts of skills"),
+    PartKind.WORK: ("part on what ran by itself, or how", "parts on what ran by itself, or how"),
 }
 _TITLES = 20
 
@@ -190,17 +188,13 @@ async def _found(session: AsyncSession, said: GroupPieces, sizes: dict[UUID, int
         if parts:
             titles = ", ".join(dict.fromkeys(each.title for each in parts[:_TITLES]))
             lines.append(f"- {len(parts)} {_WORDS[kind][len(parts) > 1]}: {titles}")
-    now = [each for each in said.parts if each.kind in GONE_THROUGH]
     parts = "1 part" if len(said.parts) == 1 else f"{len(said.parts)} parts"
     text = [f"I looked at everything and grouped it in {parts}:", "\n".join(lines)]
     if left := sum(len(pieces) for _, pieces in said.left_out):
         text.append(f"I left out {left} of the things there, each with a reason.")
-    if now:
-        cost = await _cost(session, now, sizes)
-        about = "" if cost is None else f" Going through them costs about {cost}."
-        text.append(f"I start now, one part at a time.{about} Each one comes to your Inbox, 3 at most at once.")
-    if len(now) < len(said.parts):
-        text.append("I can't bring over jobs, scripts and skills yet, so those parts wait.")
+    cost = await _cost(session, list(said.parts), sizes)
+    about = "" if cost is None else f" Going through them costs about {cost}."
+    text.append(f"I start now, one part at a time.{about} Each one comes to your Inbox, 3 at most at once.")
     return "\n\n".join(text)
 
 

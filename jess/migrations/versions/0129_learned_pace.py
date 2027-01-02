@@ -1,8 +1,8 @@
 """
 What happened to each task and each day, and what is learned from it: how long things take, and how much gets done
 
-Revision ID: 0128
-Revises: 0127
+Revision ID: 0129
+Revises: 0128
 Create Date: 2027-01-02
 """
 
@@ -20,8 +20,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0128"
-down_revision: str | None = "0127"
+revision: str = "0129"
+down_revision: str | None = "0128"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

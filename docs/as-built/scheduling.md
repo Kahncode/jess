@@ -116,7 +116,7 @@ New tasks take free time, appointments push blocks aside, and the rest is asked 
   - **A block something else is on** moves to the next free time within your hours and before its due date, over a limit or a break only if it must. All of them together are one change set: one line, one undo. Those pinned, or with nowhere to go, stay and are reported in one card.
   - **A task that slipped** takes its next free time: see [below](#what-slipped).
 - **Travel** counts as in a [replan](#replanning) (`get_around` in `fresh.py`), with the way to the blocks that stay and back taken too (`trips_beside`), so nothing is placed on a trip. A trip alone never moves a block, nor raises a card: the next replan counts it. What is written queues `travel.follow`.
-- **Nothing is done twice:** a conflict dealt with is kept in `seen_conflicts` by the block and both times, until the block is over. So what you undo isn't done again.
+- **Nothing is done twice:** a conflict dealt with is kept in `seen_conflicts` by the block and both times, until the block is over, whether this job moved the block or a [replan](#replanning) moved or removed it. So what you undo isn't done again.
 - **Cards** (`offers.py` and `late.py` find what to offer, `offer_words.py` writes it, `cards.py` raises it): one matter for each task, `plan.task:<item>`, and one for all the conflicts, `plan.conflicts`.
   - `plan.no_fit`: a task due in the weeks planned that has no time before then, with the ways out that exist. A replan raises it too.
   - `plan.moves`: times to say yes to. What would move for an urgent or due task; blocks on something else; a task planned after its due date, with an earlier time, the exception that would give one, or neither.
@@ -140,7 +140,7 @@ A planned block that passed, its task not done ([features §7](../spec/features/
 
 ## What is learned
 
-How long things take you, and how much you get done ([features §9c](../spec/features/04-delegation.md), [tech §3.8, §3.9](../spec/technical/03-time.md), [D201, D202](../spec/decisions.md); migration 0128): `jess/commands/pace/`. Statistics alone: no model is called.
+How long things take you, and how much you get done ([features §9c](../spec/features/04-delegation.md), [tech §3.8, §3.9](../spec/technical/03-time.md), [D201, D202](../spec/decisions.md); migration 0129): `jess/commands/pace/`. Statistics alone: no model is called.
 
 - **When:** the routine `plan.learn` (`learning.py`), turned on with the daily check, each day at 03:30 UTC, before it. Turned off, it stays off, and plans go on with what was learned last.
 - **What happened** is kept first (`keeping.py`, `happened.py`), the last 14 days anew each night, so what you say or undo a little later still counts:

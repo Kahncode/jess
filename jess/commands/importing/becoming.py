@@ -10,6 +10,7 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Fie
 from jess.commands.brain.known import one_line
 from jess.commands.brain.paths import PageKind, page_path
 from jess.commands.captures.reading import Day
+from jess.commands.importing.work import ReminderBecomes, RoutineBecomes, ScriptBecomes, SkillBecomes, WorkBecomes
 from jess.commands.items.common import Body, Priority, Title
 from jess.commands.items.labels import LabelName
 from jess.commands.mail_sorting.reading import storable
@@ -36,13 +37,8 @@ class PartKind(StrEnum):
     TASKS = "tasks"
     RULES = "rules"
     NOTES = "notes"
-    JOBS = "jobs"
-    SCRIPTS = "scripts"
-    SKILLS = "skills"
-
-
-# The others are grouped, and wait: what writes them isn't built yet
-GONE_THROUGH = (PartKind.TASKS, PartKind.RULES, PartKind.NOTES)
+    # What ran by itself, with its scripts and its skills
+    WORK = "work"
 
 
 class Outcome(StrEnum):
@@ -131,8 +127,19 @@ class FileBecomes(_Kept):
     name: Annotated[str, Field(min_length=1, max_length=255)]
 
 
-type AnyBecomes = TaskBecomes | RuleBecomes | NoteBecomes | CoreBecomes | FileBecomes
-type Becomes = Annotated[AnyBecomes, Field(discriminator="kind")]
+type AnyBecomes = TaskBecomes | RuleBecomes | NoteBecomes | CoreBecomes | FileBecomes | WorkBecomes
+type Becomes = Annotated[
+    TaskBecomes
+    | RuleBecomes
+    | NoteBecomes
+    | CoreBecomes
+    | FileBecomes
+    | ScriptBecomes
+    | SkillBecomes
+    | RoutineBecomes
+    | ReminderBecomes,
+    Field(discriminator="kind"),
+]
 BECOMES: TypeAdapter[AnyBecomes] = TypeAdapter(Becomes)
 
 
@@ -185,3 +192,7 @@ class NewCard(_Kept):
 
 def left_out(piece_ids: Sequence[UUID], why: str) -> NewThing:
     return NewThing(piece_ids=tuple(piece_ids), becomes=None, why=why, outcome=Outcome.LEFT_OUT)
+
+
+def is_out(thing: NewThing) -> bool:
+    return thing.outcome == Outcome.LEFT_OUT

@@ -56,6 +56,7 @@ async def read_routines(session: AsyncSession) -> dict[str, Routine]:
             tells_output=_tells(each),
             holds_back=is_looking if _tells(each) else None,
             empty=each.empty,
+            lacks=tuple(part.name for part in each.parts if part.is_on and part.part_gone),
             after_try=show_first_run if each.asked else None,
         )
         for each in routines

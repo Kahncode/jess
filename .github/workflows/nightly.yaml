@@ -4,7 +4,10 @@ name: Nightly
 # a browser on a computer and on a phone (scripts/e2e.py). Each night, and by hand: Actions > Nightly > Run workflow.
 # Not part of `ci-ok`.
 #
-# A run that fails keeps each failed journey's trace and screenshot, the report and the containers' logs, for 14 days:
+# The journeys are split over jobs, each with a stack of its own: one Jess has one user, so they take turns on it. When a
+# job nears its time limit, add a shard.
+#
+# A job that fails keeps each failed journey's trace and screenshot, the report and the containers' logs, for 14 days:
 # open a trace with `pnpm --dir web exec playwright show-trace <trace.zip>`.
 
 on:
@@ -22,7 +25,12 @@ concurrency:
 jobs:
   end-to-end:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      # Each failure is told, not the first job's alone
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       # The image builds the web app, whose icons and logo are in git LFS
       - uses: actions/checkout@v7
@@ -61,11 +69,11 @@ jobs:
           tags: jess-sandbox:local
           load: true
           cache-from: type=gha,scope=sandbox
-      - run: uv run --no-project scripts/e2e.py --no-build --image jess:e2e
+      - run: uv run --no-project scripts/e2e.py --no-build --image jess:e2e -- --shard ${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: failed-journeys
+          name: failed-journeys-${{ matrix.shard }}
           path: |
             web/test-results/
             web/playwright-report/

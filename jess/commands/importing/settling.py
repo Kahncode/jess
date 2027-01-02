@@ -16,7 +16,7 @@ async def settle_pieces(
     session: AsyncSession, part: ImportPart, things: Sequence[ImportThing], became: Mapping[UUID, Sequence[Became]]
 ) -> None:
     """
-    `became`: of each thing made, what each of its pieces is now.
+    `became`: of each thing made, what each of its pieces is now. A script or a skill is said once it is written.
 
     A file with more in it than one card holds is on several: it is decided with the last of them, by them all.
     """
@@ -37,8 +37,8 @@ def _decided(things: Sequence[ImportThing], became: Mapping[UUID, Sequence[Becam
     """Of each piece, once: kept when anything of it was, else refused by you, else left out by Jess."""
     found: dict[UUID, Decided] = {}
     rank = {Outcome.PROPOSED: 2, Outcome.SKIPPED: 1, Outcome.LEFT_OUT: 0}
-    for each in sorted(things, key=lambda thing: -rank[Outcome(thing.outcome)]):
-        now = dict(zip(each.piece_ids, became.get(each.id, ()), strict=False))
+    for each in sorted(things, key=lambda thing: (-rank[Outcome(thing.outcome)], thing.id not in became)):
+        made_of = dict(zip(each.piece_ids, became.get(each.id, ()), strict=False))
         for piece_id in each.piece_ids:
             if piece_id in found:
                 continue
@@ -47,5 +47,5 @@ def _decided(things: Sequence[ImportThing], became: Mapping[UUID, Sequence[Becam
             elif each.outcome == Outcome.SKIPPED:
                 found[piece_id] = Decided(piece_id=piece_id, decision=Decision.REFUSED)
             else:
-                found[piece_id] = Decided(piece_id=piece_id, decision=Decision.KEPT, became=now.get(piece_id))
+                found[piece_id] = Decided(piece_id=piece_id, decision=Decision.KEPT, became=made_of.get(piece_id))
     return list(found.values())

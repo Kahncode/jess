@@ -30,7 +30,8 @@ test("you talk about a card, answer it there, and the next one comes", async ({ 
   await models.next({ says: REPLY });
   await jess.getByRole("textbox", { name: "Reply" }).fill("What does it cost?");
   await jess.getByRole("textbox", { name: "Reply" }).press("Enter");
-  await expect(jess.getByText(REPLY)).toBeVisible();
+  // In the chat: the list of chats has its last words too
+  await expect(jess.getByRole("paragraph").filter({ hasText: REPLY })).toBeVisible();
   expect(await models.wasTold(first)).toBe(true);
   await expect(inHand).toBeVisible();
 

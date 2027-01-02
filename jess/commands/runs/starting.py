@@ -42,7 +42,7 @@ from jess.commands.runs.holds import pass_held_routines
 from jess.commands.runs.late import ALWAYS, chosen_limit, late_before, latest_time
 from jess.commands.runs.missed import Missed, record_missed
 from jess.commands.runs.registry import every_routine, routine_named
-from jess.commands.runs.routines import registered
+from jess.commands.runs.routines import NotReadyError, registered
 from jess.commands.runs.running import run_routine
 from jess.commands.series.occurrences import occurrence_came
 from jess.db.time_models import Routine, Run, Wake
@@ -116,7 +116,9 @@ async def start_run(
 
 async def try_routine(session: AsyncSession, name: str) -> UUID:
     """Run a registered routine once now, whether it is on or not; a run that works turns it on. Return the run."""
-    return await start_run(session, (await registered(session, name)).name, "test_fire")
+    if (routine := await registered(session, name)).lacks:
+        raise NotReadyError(routine.lacks)
+    return await start_run(session, routine.name, "test_fire")
 
 
 async def _claim_occurrences(session: AsyncSession, now: datetime, limit: int) -> int:

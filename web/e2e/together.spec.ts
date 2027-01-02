@@ -78,7 +78,8 @@ test("a task you do together opens its chat at its time, with my part ready", as
   await expect(jess.getByRole("link", { name: /^Inbox/ }).first()).toBeVisible();
   await push.press(message);
   await expect(jess).toHaveURL(/\/chats\?open=/);
-  await expect(jess.getByText(SAYS)).toBeVisible();
+  // In the chat: the list of chats has its last words too
+  await expect(jess.getByRole("paragraph").filter({ hasText: SAYS })).toBeVisible();
   if (project.name === "phone")
     await jess.getByRole("button", { name: PREPARED.opening.makes, exact: true }).click();
   const beside = jess.getByRole("complementary", { name: PREPARED.opening.makes });

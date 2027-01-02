@@ -33,6 +33,13 @@ it("refetches the queries that read a table a change wrote", () => {
   expect(stale()).toEqual(["spaces"]);
 });
 
+it("refetches what was read before the stream opened, which tells only what comes after", () => {
+  client.setQueryData(["session"], true);
+  connectLive(client, { onRefused: vi.fn() });
+  FakeEventSource.latest().emit("ready");
+  expect(stale()).toEqual(["spaces", "items"]);
+});
+
 it("refetches everything after a gap the server can't replay", () => {
   connectLive(client, { onRefused: vi.fn() });
   FakeEventSource.latest().emit("reset");

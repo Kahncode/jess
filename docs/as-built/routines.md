@@ -55,7 +55,7 @@ The routines made of parts, whose parts, order, days and time are yours ([featur
 
 ## Asked for in a chat
 
-"Every evening, go through my mail": `routines_propose` asks with one card, which says when it runs, its parts whole, and what still asks you. A script or a skill it needs is written first, by [its own tools](scripts.md#the-tools). Your yes adds it, off (`asked`), and runs it once. When that run and all its parts ended, a card shows what each gave (`routines.first_run`, `first_run.py`): **Turn it on**, or **Not yet**. Run it again from Automations, and a new card comes. One you add in the app goes on by itself once its first run worked.
+"Every evening, go through my mail": `routines_propose` asks with one card, which says when it runs, its parts whole, and what still asks you. A script or a skill it needs is written first, by [its own tools](scripts.md#the-tools). Your yes adds it, off (`asked`), and runs it once. When that run and all its parts ended, a card shows what each gave (`routines.first_run`, `first_run.py`): **Turn it on**, or **Not yet**. Run it again from Automations, and a new card comes. One you add in the app goes on by itself once its first run worked. A routine [from an import](imports.md#jobs-scripts-and-skills) is as one you asked for. While a part of it that is on names a script or a skill that isn't in use, no routine can be tried or turned on (409 `part_not_ready`).
 
 ## What a part may do
 

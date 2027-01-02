@@ -21,6 +21,7 @@ from jess.commands.importing.becoming import (
 )
 from jess.commands.importing.keeping import Keeping, keep_rules
 from jess.commands.importing.keeping_notes import keep_notes
+from jess.commands.importing.keeping_work import keep_work
 from jess.commands.importing.moving import queue_next
 from jess.commands.importing.proposing import get_part, pieces_of, questions_of, things_of
 from jess.commands.importing.reading import of_table
@@ -166,6 +167,8 @@ class KeepPart(Command[None]):
         await keep_rules(session, [each for _, each in made if isinstance(each, RuleBecomes)])
         if part.kind == PartKind.NOTES:
             became |= await keep_notes(session, part, made)
+        elif part.kind == PartKind.WORK:
+            became |= await keep_work(session, things)
         await settle_pieces(session, part, things, became)
         await _answered(session, part, "kept")
         return Done(f'Kept "{part.title}" from an import: {len(kept)} of {len(things)}', None)

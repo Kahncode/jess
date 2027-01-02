@@ -21,12 +21,13 @@ test("you plan a week by chat, and undo it", async ({ jess, google, models }) =>
   await expect(jess).toHaveURL(/\/chats\?open=/);
 
   // The app opens again while the reply is still being written: it goes on
-  await expect(jess.getByText("Your week is planned.")).toBeVisible(PLANNED);
+  const reply = jess.getByRole("paragraph");
+  await expect(reply.filter({ hasText: "Your week is planned." })).toBeVisible(PLANNED);
   await expect(jess.getByRole("button", { name: "Stop" })).toBeVisible();
   await jess.reload();
   await expect(jess.getByRole("button", { name: "Stop" })).toBeVisible();
   await models.release();
-  await expect(jess.getByText(REPLY)).toBeVisible();
+  await expect(reply.filter({ hasText: REPLY })).toBeVisible();
   await expect(jess.getByText(ASKED).last()).toBeVisible();
   await expect(jess.getByRole("button", { name: "Stop" })).toBeHidden();
 

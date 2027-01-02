@@ -1,11 +1,11 @@
 # Imports
 
-What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111, 0117 and 0126). Part of the [backend](backend.md); its screens are [a chat and the Inbox](frontend.md#bringing-things-over).
+What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111, 0117, 0126 and 0128). Part of the [backend](backend.md); its screens are [a chat and the Inbox](frontend.md#bringing-things-over).
 
 | Where | What |
 | --- | --- |
 | `jess/commands/imports/`, `jess/parsing/`; tables `imports`, `import_files`, `import_pieces` | taking the dump in, reading, comparing and deleting it. Nothing here calls a model |
-| `jess/commands/importing/`; tables `import_parts`, `import_things`, `import_questions` | [going through it](#going-through-it) in parts, with you |
+| `jess/commands/importing/`; tables `import_parts`, `import_things`, `import_questions`, `import_makings` | [going through it](#going-through-it) in parts, with you |
 | `jess/commands/from_apps/`, `jess/tools/import_apps.py`; table `import_apps` | [reading an app you connected](#from-a-connected-app) into a dump, and cleaning up there |
 | `/api/imports` | all of them |
 
@@ -41,7 +41,7 @@ What you bring from another assistant or app: a dump of any structure, taken in 
 
 - **Matched** by its id, in its table or, for a page read [from an app](#from-a-connected-app), in that app; else by its path, unless both are pages with ids of their own; else by its hash for one that moved (`moved_from`). A row with no id is matched by its hash, then by its place among what is left. A table under a new name is the one it shares the most rows with.
 - **`compared`** is `same`, `changed`, `new` or `refused` (you refused it, and it is the same). A decision is `kept`, `refused` or `left_out`, which is Jess's own, with its `reason`. What was decided is carried over until the content changes; what it became, always. An answer about an earlier dump is carried over to the later ones already read, unless they have an answer of their own, and Undo takes both back.
-- **What it became** (`versions.py`): an item, by its last recorded change, a page of the brain, by its version, or a source, by its content's hash. `became.changed_since` says that it is another now, or is gone.
+- **What it became** (`versions.py`): an item, by its last recorded change; a page of the brain, by its version; a source, by its content's hash; or a script, a skill or a routine, by what it holds. `became.changed_since` says that it is another now, or is gone.
 - **Your answers** are written by the command `imports.decide`, or by `decide` in the change set that makes something of a piece. That is all the command layer records of these tables, so Undo takes it back.
 
 ## Going through it
@@ -56,10 +56,10 @@ However large the dump, each run reads one part of it, and you answer one part a
 
 `group_run.py`, one run of an agent, tainted from the start. Its only tools are `import_list` and `import_read`, which read the dump: no network, no effect, no write.
 
-- **What it is given:** the tree, each line with a short name (`D3`, `F12`, `T1`), the README, and the columns of each table with some rows. Tables with the same columns are shown once, together, and past 40 sorts of tables only the names of the columns. It reads more when names don't say enough. Only what is new or changed since the last import is there.
-- **What it answers:** parts, each of one kind (`tasks`, `rules`, `notes`, `jobs`, `scripts`, `skills`), what is left out with a reason, and a page on the whole import. A name nearer to a piece wins over its folder's. Code checks that every piece is somewhere, and asks once more with what is missing.
+- **What it is given:** the tree, each line with a short name (`D3`, `F12`, `T1`, and `T1.3` for a row of a table of 40 at most), the README, and the columns of each table with some rows. Tables with the same columns are shown once, together, and past 40 sorts of tables only the names of the columns. It reads more when names don't say enough. Only what is new or changed since the last import is there.
+- **What it answers:** parts, each of one kind (`tasks`, `rules`, `notes`, or `work`: jobs, scripts and skills), what is left out with a reason, and a page on the whole import. A name nearer to a piece wins over its folder's. Code checks that every piece is somewhere, and asks once more with what is missing.
 - **A table of tasks:** it says once what each column means, for one table, several, or all those of a folder. Code then reads every row by that (`columns.py`), so 300 rows take no more calls than 3.
-- **Cut to size** (`grouping.py`): a part has 100 rows, or 40 files of 60 kB in all, at most. A larger one is cut in several, "Tasks (2 of 3)", but never between a task and the rows that are its steps, however many they are. A file kept as it is beside notes counts for no kB, and one that a note shows is on that note's card, over the 40. Tasks come first.
+- **Cut to size** (`grouping.py`): a part has 100 rows, or 40 files of 60 kB in all, at most. A part of `work` is a job with the scripts it runs and the skills it follows, whatever folders they are in, 120 kB at most. A larger one is cut in several, "Tasks (2 of 3)", but never between a task and the rows that are its steps, however many they are. A file kept as it is beside notes counts for no kB, and one that a note shows is on that note's card, over the 40. Tasks come first.
 - **Then the chat says** what was found, in how many parts, and about what it costs. It goes on without waiting: pause or stop it when you like.
 
 ### A part
@@ -85,9 +85,32 @@ However large the dump, each run reads one part of it, and you answer one part a
 
 - **Tasks** (`keeping.py`): with their date, repeat, priority, labels, project and steps; paused ones as someday. In a project of that name, made when there is none, else in your first space. They are marked as from elsewhere for good.
 - **Rules:** lines at the end of "How to work with me", within its size. A strict one is then offered as a scheduling rule, as when you write it yourself.
+- **Jobs, scripts and skills:** [below](#jobs-scripts-and-skills).
 - **Notes** become [pages of the brain](#notes).
-- **Jobs, scripts and skills** are grouped, and their parts wait, marked `not_yet`: nothing makes them yet.
 - **Again:** a piece that changed updates all of that in the task it became, and pauses it or takes it up again. What the source has no more, such as a date or a label, stays, and so do the times you gave a repeat. A step that changed alone changes that step. If you changed that task in Jess meanwhile, the card shows both and proposes to leave yours. One you closed isn't brought back.
+
+### Jobs, scripts and skills
+
+Nothing of the old code runs, and none is copied: each is read, and written again from what it does.
+
+- **A part is read in one call** (`work_run.py`), with the scripts, skills and routines you have, and what a routine shows by itself. For each thing it says what it does and what it becomes, with why, in plain words: code in them is refused. A text of over 100,000 characters is left out, with that as its reason.
+
+| It becomes | When |
+| --- | --- |
+| nothing | Jess does it already, or nobody uses it any more |
+| a script | code can do all of it |
+| a skill | it needs judgment |
+| a routine | a job that ran again and again, with its parts: scripts, skills, or a few words when it was only a request |
+| a reminder | a job that was to run once. One whose time has passed is left out |
+
+- **Keep** (`keeping_work.py`) adds the routine at once, off, with its time and its parts, and the reminder. A time Jess has no word for becomes the nearest, and the card says so. A name that is taken gets a number.
+- **Then its scripts and skills are written** (`making.py`, `writing_run.py`), one at a time, those of a routine first. A model with [no tools and no grant](runs.md) gets what the card said, the old text, checked for orders and marked, and what the library has to build on; never your data, since what it writes may reach the web. Code refuses an answer that is mostly the old one's lines (`written.py`). A script passes [the checks](scripts.md#the-checks), a skill its example, and it is then [a change that waits](scripts.md#changes-that-wait), as anything from outside.
+- **Your yes to the card was the yes to it,** so code then uses it (`imports.use_written`), once it is checked again. While the sandbox or the vault doesn't answer, or the library goes on changing, what was written is kept and its use is tried again every minute: you aren't asked. A service it wants to reach still [asks](scripts.md#services).
+- **Until all of a routine's parts are in use,** it can't be tried or turned on (409 `part_not_ready`). Once they are, and no service waits for you, one card says so, once for the parts it has (`imports.routine_ready`, `made.py`): **Try it** runs it once, and what it gave comes with **Turn it on**, as for [any you asked for](routines.md#asked-for-in-a-chat).
+- **After 3 tries** a card says what is missing, about the task and never about code (`imports.cant_make`, `making_cards.py`). **Leave it out** takes the part out of its routine, or the routine away when that was all of it. **Try again** starts over. A run that was cut, or that a failure or a spending limit stopped, isn't one of those tries: it is done again later, and the card comes only after 5 failures that cost something, or when trying again can't help.
+- **Where each is,** `GET /api/imports/parts/{part_id}` says for each thing: `making` (`waiting`, `writing`, `written`, `made`, `failed`), and what is `missing`.
+- **Undo of Keep** takes the routine back, and what isn't written yet isn't. A script or a skill already in use has an Undo of its own, in Activity.
+- **Again:** a job, a script or a skill that didn't change isn't asked about. One that did changes what it became. If you changed that in Jess meanwhile, or removed the routine, the card proposes to leave it. A routine that gets a part that isn't in use yet goes off until you tried it.
 
 ### Notes
 
@@ -108,9 +131,9 @@ A part of notes ends as pages, whole and in your words (D178). `notes_run.py` re
 ### When it stops
 
 - **A failure or a spending limit** is noted on the part, or on the import while grouping, with why. That part alone is tried again, later each time. After 5 failures that cost something, or when trying again can't help, it pauses and waits for you.
-- **Pause:** the run at work ends, and nothing starts after it. **Stop** is for good: the run is cut and the open cards close. What you kept stays.
+- **Pause:** the run at work ends, and nothing starts after it. **Stop** is for good: the run is cut and the open cards close. What you kept stays, and its scripts and skills are still written. Once every part is answered there is nothing to pause or stop: both are refused, also while those are written.
 - **An undo** of an answer brings its card back, even as a fourth.
-- **At the end,** once every part of tasks, rules and notes is answered, and if you kept any, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over and from where, the jobs there that Jess doesn't run yet, and a message to paste there. It is asked once for an import. When it came from an app that has an action, the task says that Jess [can do it](#cleaning-up-there).
+- **At the end,** once every part is answered, and if you kept any, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over and from where, the old job of each routine, to stop there once Jess runs it, and a message to paste there. It is asked once for an import. When it came from an app that has an action, the task says that Jess [can do it](#cleaning-up-there). While the task is open, each routine you turn on adds its old job to its notes, once.
 
 ## From a connected app
 
@@ -137,11 +160,11 @@ It is one [effect](effects.md) for all of them, `imports.clean_up_app`: one card
 
 ## Deleting it
 
-- **When** (`deleting.py`): 30 days after the last answer, once no piece waits for one, or after you stopped going through it; at once with `DELETE …/{id}/dump`; at once too for one that failed; and 30 days after it was started for one never sent whole, or whose app was never read to its end. The rows stay. A part of jobs, scripts or skills waits for an answer too, so it keeps the dump until you delete it.
+- **When** (`deleting.py`): 30 days after the last answer, once no piece waits for one, or after you stopped going through it; at once with `DELETE …/{id}/dump`; at once too for one that failed; and 30 days after it was started for one never sent whole, or whose app was never read to its end. The rows stay.
 - **How:** the job `imports.delete` deletes the folder, then writes `deleted_at`. The loop queues it again until that is there.
 - **In no backup** and no snapshot. After going back to a time or a restore, an import whose folder isn't there says `dump: missing` and `file_missing`, and asks for the file again: added under the same source, its pieces are told as the same. A cut upload starts again from the beginning.
 - **A folder with no import,** as after going back, is deleted after 30 days.
 
 ## Tests
 
-`tests/test_imports.py` (a cut upload, importing again, deleting, a job cut short, a missing folder), `tests/test_imports_secrets.py` (keys in no table, log or answer), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). Going through it: `tests/test_importing*.py` (the parts, the cards, a cut run, an answer the next part reads, one Undo, and what a file that gives orders can't do). Notes: `tests/test_importing_notes.py` (a vault of 60, whether a chat that finds a note is tainted, links across parts, one Undo) and `tests/test_import_notes_words.py` (the check on the words, what is added to a page, clippings, and that no run says whose words they are). `tests/import_desk.py` has the desk, and `tests/importing_desk.py` the one with a model that groups and reads. From an app: `tests/test_import_from_apps.py` (two invented apps of 300 pieces, stopped halfway, a second import, limits, counts), `tests/test_import_from_apps_security.py` (no action while reading, no word of the app in a prompt or a record) and `tests/test_import_from_apps_cleanup.py`, with the apps of `tests/invented_apps.py`.
+`tests/test_imports.py` (a cut upload, importing again, deleting, a job cut short, a missing folder), `tests/test_imports_secrets.py` (keys in no table, log or answer), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). Going through it: `tests/test_importing*.py` (the parts, the cards, a cut run, an answer the next part reads, one Undo, and what a file that gives orders can't do). Jobs, scripts and skills: `tests/test_importing_work.py` (a routine off until tried, one that can't be made, a reminder, importing again, the cleanup), and `tests/test_importing_work_security.py` (no old file run or copied, orders in one, what the writer may do). Notes: `tests/test_importing_notes.py` (a vault of 60, whether a chat that finds a note is tainted, links across parts, one Undo) and `tests/test_import_notes_words.py` (the check on the words, what is added to a page, clippings, and that no run says whose words they are). `tests/import_desk.py` has the desk, `tests/importing_desk.py` the one with a model that groups and reads, and `tests/importing_work_desk.py` the one that writes too. From an app: `tests/test_import_from_apps.py` (two invented apps of 300 pieces, stopped halfway, a second import, limits, counts), `tests/test_import_from_apps_security.py` (no action while reading, no word of the app in a prompt or a record) and `tests/test_import_from_apps_cleanup.py`, with the apps of `tests/invented_apps.py`.
