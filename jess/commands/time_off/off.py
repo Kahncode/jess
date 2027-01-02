@@ -57,7 +57,7 @@ class Asking:
     kind: ExceptionKind
     starts_at: datetime
     spans: tuple[spans.Span, ...]
-    # Whether it is of that kind, as a model said of its title. None: it wasn't asked yet
+    # Whether it is of that kind, as a model said of its title. None: it didn't say yet
     is_it: bool | None = None
 
 
@@ -153,8 +153,8 @@ async def off_times(
     of_kind = {}
     if any(each.rules.exceptions for each in fine.values()):
         row = TimeOffAsk
-        query = select(row.item_id, row.title, row.words, row.is_it)
-        of_kind = {(each.item_id, each.title, each.words): bool(each.is_it) for each in await session.execute(query)}
+        query = select(row.item_id, row.title, row.words, row.is_it).where(row.is_it.is_not(None))
+        of_kind = {(each.item_id, each.title, each.words): each.is_it for each in await session.execute(query)}
     return OffTimes(tuple(ordered), frozenset(names), fine, await _yeses(session, within), of_kind)
 
 

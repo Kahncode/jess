@@ -2,15 +2,17 @@
 Whether a task is of a kind of thing that may ask for your time off (tech §3.11, §4.2): one typed answer, no tool.
 
 Your rules name the kind in your words, "client calls", which code can't judge. Code picks the tasks: of a mode and an
-urgency the rules let ask, and due before you are back. Each is asked about once for its title. All the answer can do is
-have a card raised, which code writes (`planning.in_time_off`).
+urgency the rules let ask, and due before you are back. Each is answered once for its title; one that got no answer is
+asked about again later, a few times. All the answer can do is have a card raised, which code writes
+(`planning.in_time_off`).
 """
 
 from collections.abc import Collection, Mapping
+from datetime import datetime, timedelta
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, case, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +30,7 @@ from jess.jobs import defer
 from jess.settings import get_settings
 
 PROMPT = "time-off-kind"
+_TRIES, _WAIT = 3, timedelta(hours=6)
 
 
 class OfKind(BaseModel):
@@ -37,30 +40,38 @@ class OfKind(BaseModel):
     of_kind: bool
 
 
-async def look_into(session: AsyncSession, items: Mapping[UUID, Collection[str]]) -> frozenset[UUID]:
+async def look_into(session: AsyncSession, items: Mapping[UUID, Collection[str]], now: datetime) -> frozenset[UUID]:
     """
     Those asked about now, by the kinds each may be of: what they need is known once the job ran, which plans again.
 
-    Without a model, or an answer, a task is of no kind.
+    Without a model, or an answer, a task is of no kind. Noted before it is asked, so a run cut short counts as a try.
     """
     if not items or await model_for(session, Role.CLASSIFIER) is None:
         return frozenset()
-    user_id, asked = await require_user(session), list[UUID]()
+    user_id, asked = await require_user(session), dict[UUID, UUID]()
     titles = dict((await session.execute(select(Item.id, Item.title).where(Item.id.in_(items)))).all())
     row = TimeOffAsk
+    unanswered = and_(row.is_it.is_(None), row.tries < _TRIES, row.asked_at <= now - _WAIT)
     for item_id, kinds in items.items():
         for words in kinds:
-            new = insert(row).values(id=uuid7(), user_id=user_id, item_id=item_id, words=words, title=titles[item_id])
+            asks = {"item_id": item_id, "words": words, "title": titles[item_id], "asked_at": now}
+            new = insert(row).values(id=uuid7(), user_id=user_id, **asks)
+            renamed = row.title != new.excluded.title
             again = new.on_conflict_do_update(
                 index_elements=["user_id", "item_id", "words"],
-                set_={"title": new.excluded.title, "is_it": None, "asked_at": func.now()},
-                where=row.title != new.excluded.title,
+                set_={
+                    "title": new.excluded.title,
+                    "is_it": None,
+                    "tries": case((renamed, 1), else_=row.tries + 1),
+                    "asked_at": now,
+                },
+                where=or_(renamed, unanswered),
             )
-            asked += (await session.execute(again.returning(row.id))).scalars()
+            asked |= dict.fromkeys((await session.execute(again.returning(row.id))).scalars(), item_id)
     if asked:
         state = {"asks": [str(each) for each in asked]}
         await queue_run(session, look, NewRun(RunKind.MODEL, "background", state=state))
-    return frozenset(items) if asked else frozenset()
+    return frozenset(asked.values())
 
 
 @agent_job(name="time_off.kind_run")
@@ -76,8 +87,9 @@ async def look(held: HeldRun) -> Outcome:
         try:
             said = await _ask(held, each.item_id, each.title, each.words)
         except CommandError as error:
+            # The others may still get theirs
             failed = str(error)
-            break
+            continue
         async with held.record.transaction() as session:
             await session.execute(update(row).where(row.id == each.id, row.title == each.title).values(is_it=said))
     async with held.record.transaction() as session:

@@ -115,10 +115,13 @@ class TimeOffOffer(Base):
 
 
 class TimeOffAsk(Base):
-    """Whether the task is of this kind of thing, by its title: asked once for each title and kind."""
+    """Whether the task is of this kind of thing, by its title: answered once for each title and kind."""
 
     __tablename__ = "time_off_asks"
-    __table_args__ = (UniqueConstraint("user_id", "item_id", "words"),)
+    __table_args__ = (
+        *(CheckConstraint(check, name=name) for name, check in TRIES_CHECKS.items()),
+        UniqueConstraint("user_id", "item_id", "words"),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
@@ -128,6 +131,7 @@ class TimeOffAsk(Base):
     title: Mapped[str] = mapped_column(Text)
     # None: the model didn't answer
     is_it: Mapped[bool | None] = mapped_column(Boolean)
+    tries: Mapped[int] = mapped_column(Integer, server_default="1")
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

@@ -18,7 +18,8 @@ office on an account that moved to another space is then time off in that one, f
   work windows (the windows marked as for work) of at least one of its days, or the whole of a day that has none. A
   shorter one is only busy time.
 - **An ordinary event that looks like time off**, asked about once (below).
-- **Asked in a chat:** the tool `time_off_add` writes the event and its row ([effects](effects.md#time-off)).
+- **Asked in a chat:** the tool `time_off_add` writes the event and its row ([effects](effects.md#time-off)). What is
+  fine meanwhile is kept only in words you wrote in that chat: it is read back as yours.
 
 **The event decides the dates** (`following.py`). Each time a calendar is read, its rows take the times of their events,
 and a row ends when its event is gone, or when an out of office gets too short. A row written while the calendar was
@@ -94,9 +95,9 @@ A task that would miss its due date, of a kind your rules name ("client calls"),
 
 - **Code picks the tasks** (`jess/commands/planning/in_time_off.py`): of the kind's modes, of priority urgent if the
   kind needs it, with no time before the due date.
-- **Whether its title is of that kind** is one typed call of the cheap model (`asks.py`, run `time_off.kind_run`), asked
-  once for each title and kind and kept in `time_off_asks`. Without a yes from it, nothing asks. All it can do is raise
-  the card.
+- **Whether its title is of that kind** is one typed call of the cheap model (`asks.py`, run `time_off.kind_run`),
+  answered once for each title and kind and kept in `time_off_asks`. One that fails is asked again by the first daily
+  check at least 6 hours later, 3 times at most. Without a yes from it, nothing asks. All it can do is raise the card.
 - **One card** says "… only fits during your time off", with a time. It expires when the time off starts, or, once it
   has started, shortly before the time asked for. No answer keeps your time off, and so does a no: neither is asked
   again.

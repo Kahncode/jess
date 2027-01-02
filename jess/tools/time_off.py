@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
+from jess.commands.brain.in_runs import NotSaidError, find_said, run_at_work
 from jess.commands.effects.requesting import DeclinedError, RequestEffect
 from jess.commands.time_off.adding import NO_OUT_OF_OFFICE, Asked, RecordTimeOff, find_places, time_off
 from jess.outside.sources import Whose, declare
@@ -29,8 +30,8 @@ class NewTimeOff(BaseModel):
     """
     `first` and `last`: whole days, both off. `space_ids`: off work, off personal life, or both.
 
-    `words`: what the user said is fine meanwhile, in their words, when they said so: Jess then asks them to confirm the
-    rules it makes of them.
+    `words`: what the user said is fine meanwhile, when they said so, copied word for word from one message of theirs:
+    Jess then asks them to confirm the rules it makes of them.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -82,6 +83,11 @@ declare(TimeOffResult, Whose.YOURS)
 )
 async def add(call: Call, new: NewTimeOff) -> Result:
     async with call.transaction() as session:
+        if new.words:
+            # Kept and read back as the user's own, so never what the run read elsewhere
+            run = await run_at_work(session)
+            if run is None or await find_said(session, run, new.words) is None:
+                raise NotSaidError
         places = await find_places(session, new.space_ids)
     asked = Asked(new.first, new.last + timedelta(days=1), new.title, new.words)
     found, said, card = list[SpaceOff](), list[str](), None

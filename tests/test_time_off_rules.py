@@ -1,7 +1,7 @@
 """What is still fine while you are off (features §7b): said in your words, confirmed with a card, and then planned."""
 
 from collections.abc import AsyncIterator
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid7
 
@@ -106,8 +106,8 @@ async def test_what_you_say_next_makes_a_new_version_of_the_card(desk: Off) -> N
     assert [each.confirmed for each in await desk.periods()] == [False]
 
 
-async def _only_during(desk: Off) -> None:
-    """Two calls that are due while you are off, too long for the evening."""
+async def _due_during(desk: Off) -> None:
+    """Two calls that are due while you are off, too long for the evening: what they are is to be asked."""
     desk.off("Ski week", at(25, 0), at(28, 0))
     await desk.sync()
     await desk.confirm(RULES)
@@ -115,6 +115,10 @@ async def _only_during(desk: Off) -> None:
         await desk.plan.task(title, 60, mode="call", priority="urgent", due=date(2037, 12, 26))
     await desk.plan.replan()
     await desk.plan.keep(daily=True)
+
+
+async def _only_during(desk: Off) -> None:
+    await _due_during(desk)
     # In the order they were added: only the first is a client's
     yes, no = calls("final_result", of_kind=True), calls("final_result", of_kind=False)
     assert await desk.job(asks.look, yes, no) == 1
@@ -143,6 +147,23 @@ async def test_an_urgent_client_call_that_fits_nowhere_else_asks_once_and_a_dent
     assert undone.status_code == 200, undone.text
     await desk.plan.replan()
     assert await desk.during() == {}
+
+
+async def test_a_kind_that_got_no_answer_is_asked_again_later_and_the_others_still_are(desk: Off) -> None:
+    await _due_during(desk)
+    # Neither the answer nor its one retry is of the type; the second task is asked about all the same
+    wrong = [calls("final_result", of_kind="perhaps") for _ in range(2)]
+    assert await desk.job(asks.look, *wrong, calls("final_result", of_kind=False)) == 1
+
+    await desk.plan.keep(daily=True)
+    assert await desk.job(asks.look) == 0
+    assert not [each for each in await desk.plan.cards() if "time off" in each["payload"]["title"]]
+    desk.plan.now = NOW + timedelta(hours=6)
+    await desk.plan.keep(daily=True)
+    assert await desk.job(asks.look, calls("final_result", of_kind=True)) == 1
+    await desk.plan.keep(daily=True)
+    titles = [each["payload"]["title"] for each in await desk.plan.cards() if "client" in each["payload"]["title"]]
+    assert titles == ['"Call the client" only fits during your time off']
 
 
 async def test_keeping_the_time_off_is_not_asked_again(desk: Off) -> None:

@@ -182,7 +182,7 @@ class _Keeping:
 
         async def then(session: AsyncSession, _: UUID | None) -> None:
             await arriving.looked_at(session, [item_id])
-            looking = await look_into(session, to_look_into(gathered, [item_id]))
+            looking = await look_into(session, to_look_into(gathered, [item_id]), gathered.week.now)
             for each in but_for([found] if found and not moves else [], looking):
                 await raise_about(session, each, gathered.week.now)
 
@@ -281,7 +281,8 @@ class _Keeping:
         what = Asked(conflicts=tuple(mine), tasks=every, also=frozenset(about), slipped=slipped)
         offers = await asyncio.to_thread(look_over, gathered, what)
         async with self.work.transaction() as session:
-            looking = await look_into(session, to_look_into(gathered, gathered.asking if conflicts is None else ()))
+            kinds = to_look_into(gathered, gathered.asking if conflicts is None else ())
+            looking = await look_into(session, kinds, gathered.week.now)
             for each in but_for(offers, looking):
                 before = cards.get(matter_of(each))
                 # An open card whose times were taken since shows the new ones
