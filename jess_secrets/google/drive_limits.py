@@ -24,6 +24,7 @@ from jess_secrets.google.jess_calendar import Entry
 from jess_secrets.store import transaction
 from shared.calendar_contract import MAIN
 from shared.drive_contract import DriveChoice, DriveSees, KeepDrive
+from shared.drive_project_contract import document_version
 from shared.forward_contract import ForwardResponse
 
 FOLDER = "application/vnd.google-apps.folder"
@@ -74,12 +75,17 @@ class File(BaseModel):
     version: str = ""
     # The version of what is in it. Google's own documents have none
     head: str = Field(default="", alias="headRevisionId")
+    modified: str = Field(default="", alias="modifiedTime")
     marks: dict[str, str] = Field(default={}, alias="appProperties")
     shortcut: _Shortcut | None = Field(default=None, alias="shortcutDetails")
 
     @property
     def is_folder(self) -> bool:
         return self.kind == FOLDER
+
+    @property
+    def content_version(self) -> str:
+        return self.head or document_version(self.modified)
 
     @property
     def others_see(self) -> bool:

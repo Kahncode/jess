@@ -57,7 +57,7 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
     restart = Restart.of(worker, up_since=utc_now())
     tick = asyncio.create_task(tick_forever(database, worker.tick_interval_seconds, worker.heartbeat_path))
     background = [tick]
-    secrets = SecretsClient(settings.secrets)
+    secrets = database.through = SecretsClient(settings.secrets)
     if wait and settings.secrets.url is not None:
         background.append(asyncio.create_task(watch_secret_events(database, secrets)))
         background.append(asyncio.create_task(watch_calendars(database)))

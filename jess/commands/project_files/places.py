@@ -20,8 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError, NotFoundError
 from jess.data_files import OpenFile
+from shared.sign_in_contract import Permission
 
-JESS = "jess"
+JESS, DRIVE = "jess", "drive"
 
 
 class NoSuchProjectFileError(NotFoundError):
@@ -75,6 +76,52 @@ class PlaceFailedError(CommandError):
         super().__init__(f"The project's files can't be read or written: {why}")
 
 
+class CantKeepError(CommandError):
+    """The place can't have this file, whatever is done: a move leaves it where it is, and says why."""
+
+    code = "cant_keep"
+
+
+class AsksFirstError(CantKeepError):
+    """
+    Saving it there takes your yes: an effect makes it, or you do in Drive.
+
+    `file_id`, or for a new one `folder_id`, and its account: what the effect is about.
+    """
+
+    code = "asks_first"
+
+    def __init__(
+        self, why: str, connection_id: UUID, *, file_id: str | None = None, folder_id: str | None = None
+    ) -> None:
+        super().__init__(why)
+        self.connection_id = connection_id
+        self.file_id = file_id
+        self.folder_id = folder_id
+
+
+class NotAllowedInDriveError(PlaceFailedError):
+    """A permission is missing. It says which, and where to give it."""
+
+    code = "drive_not_allowed"
+
+    def __init__(self, permission: Permission, connection_id: UUID, account: str) -> None:
+        self.permission = permission
+        self.connection_id = connection_id
+        self.account = account
+        needs = _NEEDS.get(permission, "see what is in the project's folder")
+        super().__init__(f"I need your permission to {needs}: allow it for {account}, in Settings, Connections")
+
+    def details(self) -> dict[str, Any]:
+        return {"permission": self.permission.value, "connection_id": str(self.connection_id)}
+
+
+_NEEDS = {
+    Permission.DRIVE_FILES: "keep files of my own in your Drive",
+    Permission.DRIVE_WRITE: "write in the folders you pick in your Drive",
+}
+
+
 @dataclass(frozen=True)
 class Made:
     """Who makes a version: `you` or `jess`, and whether someone else's words may be in it."""
@@ -105,6 +152,8 @@ class Place(ABC):
     """The files of any project, in one place, for one transaction."""
 
     name: ClassVar[str]
+    # What is removed there stays in its history for good
+    keeps_removed: ClassVar[bool] = True
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session

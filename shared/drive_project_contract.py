@@ -26,6 +26,11 @@ RevisionId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,190}$")
 FileName = Annotated[str, StringConstraints(min_length=1, max_length=240)]
 
 
+def document_version(modified: str) -> str:
+    """The version of one of Google's own documents, which have no revision to name: when it was last changed."""
+    return "at" + "".join(each for each in modified if each.isdigit())
+
+
 class KeepAction(StrEnum):
     FOLDER = "folder"
     ADD = "add"
@@ -39,7 +44,7 @@ class KeepAction(StrEnum):
 
 _NEEDS: dict[KeepAction, tuple[frozenset[str], frozenset[str]]] = {
     # What each needs, and what it may have beside
-    KeepAction.FOLDER: (frozenset({"name"}), frozenset({"folder"})),
+    KeepAction.FOLDER: (frozenset({"name"}), frozenset({"folder", "key"})),
     KeepAction.ADD: (frozenset({"name", "folder", "content"}), frozenset()),
     KeepAction.SAVE: (frozenset({"file", "was", "content"}), frozenset()),
     KeepAction.RENAME: (frozenset({"file", "was", "name", "folder"}), frozenset()),
@@ -57,6 +62,8 @@ class KeepFile(Data):
     # Where it goes. None for a folder: the top of your Drive
     folder: FileId | None = None
     name: FileName | None = None
+    # Of a folder Jess makes once: one that has it already is the one that is given
+    key: Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,40}$")] | None = None
     content: Annotated[Base64Bytes | None, Field(repr=False)] = None
 
     @model_validator(mode="after")

@@ -28,7 +28,7 @@ from jess.providers.project_files import (
     VersionsFullError,
 )
 from jess.providers.writing import WriteRefusedError
-from shared.drive_project_contract import OTHERS_SEE, VERSIONS_FULL, KeepAction
+from shared.drive_project_contract import OTHERS_SEE, VERSIONS_FULL, KeepAction, document_version
 from shared.sign_in_contract import Permission
 
 _FILES = "https://www.googleapis.com/drive/v3/files"
@@ -51,7 +51,7 @@ class _File(BaseModel):
     kind: str = Field(default="", alias="mimeType")
     link: str = Field(default="", alias="webViewLink")
     version: str | None = Field(default=None, alias="headRevisionId")
-    modified_at: datetime | None = Field(default=None, alias="modifiedTime")
+    modified: str = Field(default="1970-01-01T00:00:00Z", alias="modifiedTime")
     md5: str | None = Field(default=None, alias="md5Checksum")
     size: int = 0
 
@@ -112,8 +112,8 @@ class GoogleProjectFiles:
             raise FolderTooLargeError
         return tuple(_stored(each) for each in self._got(answer, _Inside).files)
 
-    async def make_folder(self, name: str, inside: str | None) -> str:
-        return (await self._written(KeepAction.FOLDER, name=name, folder=inside)).external_id
+    async def make_folder(self, name: str, inside: str | None, key: str | None = None) -> str:
+        return (await self._written(KeepAction.FOLDER, name=name, folder=inside, key=key)).external_id
 
     async def add(self, name: str, folder: str, content: bytes) -> FileInFolder:
         return await self._written(KeepAction.ADD, content, name=name, folder=folder)
@@ -137,9 +137,9 @@ class GoogleProjectFiles:
         found = self._got(answer, _Revisions).revisions
         return tuple(FileVersion(id=each.id, at=each.at, md5=each.md5, size=each.size) for each in found)
 
-    async def read(self, file: FileInFolder, version: str | None) -> bytes | None:
+    async def read(self, file: FileInFolder, version: str) -> bytes | None:
         address = _at(file.external_id)
-        if version is not None:
+        if not file.own_document:
             if file.size > MOST_BYTES:
                 raise FileTooLargeError
             answer = await self._link.get(f"{address}/revisions/{quote(version, safe='')}", {})
@@ -192,8 +192,9 @@ def _stored(file: _File) -> FileInFolder:
         folder=file.folder,
         kind=file.kind,
         link=file.link,
-        version=file.version,
-        modified_at=file.modified_at,
+        version=file.version or document_version(file.modified),
+        own_document=file.kind.startswith(_OWN),
+        modified_at=datetime.fromisoformat(file.modified),
         md5=file.md5,
         size=file.size,
         is_folder=file.kind == _FOLDER,

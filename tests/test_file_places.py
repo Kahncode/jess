@@ -3,6 +3,7 @@
 import hashlib
 import os
 import subprocess
+import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
 from uuid import UUID, uuid7
@@ -14,6 +15,7 @@ from jess.commands.project_files.commands import staged
 from jess.commands.project_files.in_jess import InJess
 from jess.commands.project_files.paths import checked_path
 from jess.commands.project_files.places import (
+    DRIVE,
     PLACES,
     BadPathError,
     DiskFullError,
@@ -26,10 +28,29 @@ from jess.commands.project_files.places import (
     place_of,
 )
 from jess.db.database import Database, data_root
+from tests.drive_place_desk import drive_place
 
-PROJECT = uuid7()
+# Of the test, as is the other one
+PROJECT, OTHER = uuid7(), uuid7()
 YOU, JESS = Made("you", untrusted=True), Made("jess", untrusted=False)
 PICTURE = b"\x89PNG\r\n\0 a hull, sanded"
+
+
+@pytest.fixture(autouse=True)
+async def _projects(
+    request: pytest.FixtureRequest, database: Database, user_id: UUID, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[None]:
+    """Two projects, in a space with a Google account when the place is there."""
+    given = getattr(request.node, "callspec", None)
+    if given is None or given.params.get("name") != DRIVE:
+        yield
+        return
+    async with drive_place(
+        request.getfixturevalue("settings"), database, user_id, request.getfixturevalue("tmp_path")
+    ) as desk:
+        monkeypatch.setattr(sys.modules[__name__], "PROJECT", await desk.project("Hull"))
+        monkeypatch.setattr(sys.modules[__name__], "OTHER", await desk.project("Hull"))
+        yield
 
 
 @pytest.fixture
@@ -133,7 +154,7 @@ async def test_a_transaction_that_fails_takes_its_change_back(
 
 @pytest.mark.parametrize("name", sorted(PLACES))
 async def test_a_file_that_looks_like_another_has_none_of_its_versions(session: AsyncSession, name: str) -> None:
-    place, other, plan = place_of(session, name), uuid7(), b"Sand the hull\nPaint it\nLet it dry\nLaunch it\n"
+    place, other, plan = place_of(session, name), OTHER, b"Sand the hull\nPaint it\nLet it dry\nLaunch it\n"
     theirs = await _save(session, place, "plan.md", plan)
     for path, content in (("plan.md", plan + b"Sail\n"), ("copy.md", plan)):
         new = await staged(session, content)

@@ -36,9 +36,11 @@ class FileInFolder(_Data):
     kind: str
     # Its page
     link: str
-    # Of what is in it. None: the provider's own document, which has no version to come back to
-    version: str | None
-    modified_at: datetime | None = None
+    # Of what is in it
+    version: str
+    # The provider's own, read as text: it has no earlier version to come back to
+    own_document: bool = False
+    modified_at: datetime
     md5: str | None = None
     size: int = 0
     is_folder: bool = False
@@ -86,8 +88,8 @@ class ProjectFilesProvider(Protocol):
         """All that is under it, whole. None: there is no such folder, or not for Jess."""
         ...
 
-    async def make_folder(self, name: str, inside: str | None) -> str:
-        """`inside`: None is the top of the account's own."""
+    async def make_folder(self, name: str, inside: str | None, key: str | None = None) -> str:
+        """`inside`: None is the top of the account's own. `key`: the one made with it before, if it is still there."""
         ...
 
     async def add(self, name: str, folder: str, content: bytes) -> FileInFolder: ...
@@ -110,8 +112,8 @@ class ProjectFilesProvider(Protocol):
         """Those the provider still has, the oldest first."""
         ...
 
-    async def read(self, file: FileInFolder, version: str | None) -> bytes | None:
-        """What it held in this version. `version`: None for the provider's own document, as text. None: not there."""
+    async def read(self, file: FileInFolder, version: str) -> bytes | None:
+        """What it held in this version, as text for the provider's own document as it is now. None: not there."""
         ...
 
     async def comments(self, file_id: str) -> tuple[FileComment, ...] | None: ...

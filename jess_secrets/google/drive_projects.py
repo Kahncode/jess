@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from jess_secrets.errors import NoAnswerError, RefusedAddressError
 from jess_secrets.google.drive_inside import revisions_of
-from jess_secrets.google.drive_limits import FIELDS, FILES, FOLDER, MARK, File, Limits, file_in, shown
+from jess_secrets.google.drive_limits import FIELDS, FILES, FOLDER, MARK, File, Limits, body_of, file_in, shown
 from jess_secrets.google.drive_writes import UPLOAD, parts
 from shared.drive_project_contract import (
     MOST_KEPT_BYTES,
@@ -34,12 +34,18 @@ if TYPE_CHECKING:
 _OWN = "application/vnd.google-apps."
 _JSON = "application/json; charset=UTF-8"
 _ANSWERED = f"fields={FIELDS}&supportsAllDrives=true"
+# Beside the mark, on a folder Jess makes once
+_KEY = "jessFolder"
 _ANY_KIND = "application/octet-stream"
 
 
 class _Revision(BaseModel):
     id: str
     kept: bool = Field(default=False, alias="keepForever")
+
+
+class _Found(BaseModel):
+    files: list[dict[str, Any]] = []
 
 
 class _Revisions(BaseModel):
@@ -53,17 +59,33 @@ async def kept(request: ForwardRequest, limits: Limits, send: Send) -> ForwardRe
     folder = None if asked.folder is None else await _project_folder(asked.folder, limits)
     if any(each is not None and each.others_see for each in (file, folder)):
         return _said(OTHERS_SEE)
-    if file is not None and asked.was is not None and file.head != asked.was:
+    if file is not None and asked.was is not None and file.content_version != asked.was:
         return _said(HTTPStatus.PRECONDITION_FAILED)
     if asked.action is KeepAction.SAVE and file is not None:
         stopped = await _keep_before(file, limits, send)
         if stopped is not None:
             return stopped
+    if asked.key is not None and (there := await _made_before(asked, limits)) is not None:
+        return there
     answer = await send(*_written(asked, file, str(request.user)))
     if (made := file_in(answer) if answer.status == HTTPStatus.OK else None) is None:
         return answer
     body = json.dumps(shown(json.loads(answer.body), limits, made)).encode()
     return ForwardResponse.model_construct(status=HTTPStatus.OK, headers=[], body=body)
+
+
+async def _made_before(asked: KeepFile, limits: Limits) -> ForwardResponse | None:
+    """The folder of this key, should what asked for it have been cut short, or forgotten. None: there is none."""
+    query = f"trashed = false and appProperties has {{ key='{_KEY}' and value='{asked.key}' }}"
+    answer = await limits.ask(str(httpx2.URL(FILES, params={"q": query, "fields": f"files({FIELDS})"})))
+    if (content := body_of(answer)) is None:
+        return answer
+    for raw in _Found.model_validate_json(content).files:
+        folder = File.model_validate(raw)
+        if folder.is_folder and limits.is_made(folder) and not folder.trashed:
+            body = json.dumps(shown(raw, limits, folder)).encode()
+            return ForwardResponse.model_construct(status=HTTPStatus.OK, headers=[], body=body)
+    return None
 
 
 def _asked(request: ForwardRequest) -> KeepFile:
@@ -127,7 +149,8 @@ def _written(asked: KeepFile, file: File | None, user: str) -> tuple[str, str, b
     """Google's own request: its method, its address, its body and the body's kind."""
     about: dict[str, Any] = {} if asked.name is None else {"name": asked.name}
     at = f"{FILES}/{asked.file}?{_ANSWERED}"
-    new = about | {"appProperties": {MARK: user}} | ({"parents": [asked.folder]} if asked.folder else {})
+    marks = {MARK: user} | ({_KEY: asked.key} if asked.key else {})
+    new = about | {"appProperties": marks} | ({"parents": [asked.folder]} if asked.folder else {})
     match asked.action:
         case KeepAction.FOLDER:
             return "POST", f"{FILES}?{_ANSWERED}", json.dumps(new | {"mimeType": FOLDER}).encode(), _JSON
