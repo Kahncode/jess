@@ -1,7 +1,8 @@
 """
 Learning each night from what happened (tech §3.8, §3.9): first it is kept, then the ratios and the amounts are made anew.
 
-Another part may give days to leave out (`leave_out`): one you were off says nothing of the others.
+Days that say nothing of the others are left out: those a space was off, as `keeping` noted, and those another part gives
+(`leave_out`).
 """
 
 import uuid
@@ -56,7 +57,9 @@ async def learn(session: AsyncSession, now: datetime) -> None:
     await keep_what_happened(session, now, zone)
     today = now.astimezone(zone).date()
     first = today - _LOOKS_BACK
-    left_out = {day for days in _LEFT_OUT for day in await days(session, first, today)}
+    off = select(DayTime.day).where(DayTime.what == What.OFF, DayTime.day >= first)
+    left_out = set((await session.execute(off)).scalars())
+    left_out |= {day for days in _LEFT_OUT for day in await days(session, first, today)}
     ratios = learn_ratios([each for each in await _finished(session, first) if each.day not in left_out], today)
     amounts = await _amounts(session, ratios, today, zone, left_out)
     user = {"user_id": await require_user(session)}

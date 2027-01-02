@@ -25,6 +25,7 @@ from jess.commands.routines.chaining import start_next
 from jess.commands.routines.first_run import show_first_run
 from jess.commands.routines.hours import next_run, your_hours
 from jess.commands.routines.kinds import Moment, PartKind, PartRow, part_kind
+from jess.commands.routines.leaving_out import without_off
 from jess.commands.routines.result import result_line
 from jess.commands.routines.rows import PREFIX, list_routines
 from jess.commands.routines.schedule import WhenHappens
@@ -162,6 +163,7 @@ async def _built_in(
                 rows = await kind.of_run(session, settings, moment)
             else:
                 rows = await kind.rows(session, settings, moment.now)
+            rows = await without_off(session, rows, moment.now)
             rows = [each for each in rows if not kind.only_new or told.is_new(each)]
             said = [PartRow.model_validate(each).model_dump(mode="json") for each in rows]
     except RunStoppedError:

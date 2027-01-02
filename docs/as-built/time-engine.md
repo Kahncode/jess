@@ -288,6 +288,7 @@ Everything Jess does by itself, and stopping it (features §9; `jess/commands/au
     no run and no missed card, and a paused condition's wake to its next check without checking it, so a resume before a
     time lets it run, and nothing a pause skipped is caught up.
   - A pause that ended while Jess was offline still passes over the times it covered.
+  - [Time off](time-off.md#what-waits-while-you-are-off) holds a routine's wake in the same way (`Holds.time_off`).
   - "Personal is paused until Mon 04/01. Your reminders still come."
 - **Not yet:** costs (M6), and changing an automation by talking (M6). The screen is in the
   [front end](web-brain.md#automations).

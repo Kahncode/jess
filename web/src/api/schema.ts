@@ -14212,7 +14212,7 @@ export interface components {
              * By
              * @enum {string}
              */
-            by: "itself" | "space" | "item";
+            by: "itself" | "space" | "item" | "time_off";
             /** Until */
             until: string | null;
         };
@@ -16417,7 +16417,7 @@ export interface components {
          * @description Stored: never rename one.
          * @enum {string}
          */
-        Shipped: "brief" | "wrap" | "weekly_review" | "goals_review" | "send_list";
+        Shipped: "brief" | "wrap" | "weekly_review" | "goals_review" | "send_list" | "return_briefing";
         /** ShippedKept */
         ShippedKept: {
             /**

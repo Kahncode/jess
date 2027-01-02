@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from enum import StrEnum
-from typing import Annotated, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -21,6 +21,10 @@ from jess.commands.scheduling.hours import Hours, TimeOfDay, refuse
 from jess.commands.scheduling.kinds import Days
 from jess.commands.scheduling.spans import MIDNIGHT, Span
 from jess.commands.series.rules import comes_at
+
+if TYPE_CHECKING:
+    # Which reads the spaces, and what is off in the calendars
+    from jess.commands.time_off.away import Away
 
 BEFORE_THE_WEEK_ENDS = timedelta(hours=2)
 _DAY = timedelta(days=1)
@@ -131,6 +135,8 @@ class YourHours:
     windows: tuple[NamedHours, ...]
     # The day your weeks start on, 0 for Monday
     first_weekday: int = 0
+    # Your time off, which the return briefing comes after
+    away: Away | None = None
 
     def on(self, day: date) -> list[tuple[Span, bool]]:
         """The windows that start on this day where you are, in order, and whether each is for work."""

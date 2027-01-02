@@ -9,7 +9,7 @@ An approval's kind builds the whole card from the real action, the exact command
 
 from abc import ABC, abstractmethod
 from enum import StrEnum
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,6 +60,9 @@ class DecisionKind(ABC):
     stays: ClassVar[bool] = False
     # Why its cards may have no time to decide by. None: each is raised with one, or refused (`decisions.raising`)
     undated: ClassVar[str | None] = None
+    # Of its times, those Jess sets for itself and no deadline of the world is behind: they wait while what the card is
+    # about is off (`jess.commands.decisions.while_off`)
+    own_times: ClassVar[tuple[Literal["decide_by", "expires_at"], ...]] = ()
     # Whose words they hold, which taint a chat about one: someone else's until its code says otherwise
     words: ClassVar[CardWords] = CardWords.OUTSIDE
     # The reason its cards may interrupt you for: with a time to decide by, a decision; at once, the others

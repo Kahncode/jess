@@ -146,6 +146,11 @@ async def raise_card(
                 **_values(card),
             )
         )
+    if get_kind(card.kind).own_times:
+        from jess.commands.decisions.while_off import wait_while_off  # noqa: PLC0415 - time off asks with cards
+
+        raised = select(Decision).where(Decision.id == decision_id).execution_options(populate_existing=True)
+        await wait_while_off(session, [(await session.execute(raised)).scalar_one()])
     if card.expires_at is not None:
         await defer_at(session, card.expires_at, expire_decision, decision_id=str(decision_id))
     statement = select(Decision).where(Decision.id == decision_id).execution_options(populate_existing=True)

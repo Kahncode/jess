@@ -130,6 +130,7 @@ class ApprovedTrip(Command[None]):
 
 class TripKind(ApprovalKind):
     name = "proposals.trip"
+    own_times = ("expires_at",)
     undated = "Nothing changes until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:

@@ -140,6 +140,8 @@ await execute(
     [task put off three times](../as-built/replanning.md#what-slipped).
 - **A time to decide by, or why not:** a kind's cards have a `decide_by`, or the kind says in `undated` why they have
   none: without either, `RaiseDecision` is refused.
+  - A time Jess chose by itself, and no deadline of the world set, is named in the kind's `own_times`: it
+    [waits while the user is off](../as-built/time-off.md#what-waits-while-you-are-off).
   - It is what [may interrupt the user](../as-built/notifications.md): a card notifies on its own, and nothing else asks
     for a notification.
   - A failure of something the user depends on sets `notifies = NotificationKind.FAILURE`, with `depends_on` (the

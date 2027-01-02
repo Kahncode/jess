@@ -115,6 +115,7 @@ class MailDay(DecisionKind):
     """Each email is corrected on its own (`mail.correct`): the answer only says that you looked, or had enough."""
 
     name = KIND
+    own_times = ("expires_at",)
     template = Template.CHOOSE
     undated = "It only helps the sorting learn, and goes when the next one comes"
 

@@ -1,5 +1,5 @@
 """
-The routines Jess ships (features §10): the brief, the wrap and the two reviews, with the parts each starts with.
+The routines Jess ships (features §10): the brief, the wrap, the two reviews and the briefing after time off.
 
 - **There from the start, and off**: you see them with their times on the onboarding's card, or on the card for something
   new when the instance was set up before. Keeping that card turns them on, but for those you turned off on it.
@@ -89,6 +89,12 @@ SHIPS = {
         ("goals_review.year", "goals_review.last_quarter", "goals_review.stalled", "goals_review.next_quarter"),
         answered=True,
         length_min=120,
+    ),
+    # Its time is the one of the morning you are back: it comes on no other (`returning`)
+    Shipped.RETURN: _Ships(
+        "Return briefing",
+        FollowsHours(follows=Follows.FIRST_WINDOW),
+        ("return.needs_you", "return.waited", "return.happened"),
     ),
 }
 # A brief is for the morning, and a wrap for its day (tech §3.4)

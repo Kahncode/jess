@@ -88,6 +88,7 @@ class AnswerWarning(Command[None]):
 
 class InjectionWarning(DecisionKind):
     name = KIND
+    own_times = ("decide_by",)
     template = Template.CHOOSE
     stays = True
 

@@ -215,3 +215,28 @@ async def test_a_wrong_estimate_on_what_was_done_isnt_taken_for_doing_less(desk:
         await session.execute(insert(FinishedTask), [{"id": uuid7()} | each for each in finished])
     await night(desk, desk.now)
     assert as_said < (await learned(desk))["usual_day"]["minutes"] <= 480
+
+
+async def test_a_week_off_leaves_what_you_usually_get_done_as_it_was(desk: PlanningDesk) -> None:
+    item_id = await desk.task("Old", 60)
+    of = {"user_id": desk.desk.copy.user, "item_id": item_id, "mode": Mode.DEEP, "minutes": 60}
+    usual = [
+        of | {"day": date(2026, 11, 2) + timedelta(days=each), "what": "done", "said_min": 60} for each in range(28)
+    ]
+    off = [date(2026, 11, 30) + timedelta(days=each) for each in range(7)]
+    said = {"calendar_id": ME, "event_id": "Away", "space_id": desk.api.space, "summary": "Off"}
+    days = {"starts_on": off[0], "ends_on": off[-1] + timedelta(days=1)}
+    await desk.run(RecordTimeOff.model_validate({"effect_id": uuid7()} | said | days))
+    async with desk.work.transaction() as session:
+        await session.execute(insert(DayTime), [{"id": uuid7()} | each for each in usual])
+    await desk.desk.copy.sync(desk.now)
+    await night(desk, at(8, 4))
+    assert sorted(row.day for row in await desk.desk.rows(DayTime) if row.what == "off") == off
+    before = (await learned(desk))["usual_day"]
+
+    # What was planned then and slipped, which no later night writes anew
+    slipped = [of | {"day": each, "what": "slipped"} for each in off for _ in range(3)]
+    async with desk.work.transaction() as session:
+        await session.execute(insert(DayTime), [{"id": uuid7()} | each for each in slipped])
+    await night(desk, at(21, 4))
+    assert (await learned(desk))["usual_day"]["minutes"] == before["minutes"]

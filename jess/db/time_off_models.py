@@ -68,6 +68,8 @@ class TimeOff(Base):
     starts_on: Mapped[date | None] = mapped_column(Date)
     # The day after the last one
     ends_on: Mapped[date | None] = mapped_column(Date)
+    # When it ended, before its event said: the event was deleted meanwhile, or cut short to a time already past
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # What is fine during it, in your words
     description: Mapped[str] = mapped_column(Text, server_default="")
     # What code made of them (`jess.commands.time_off.rules.TimeOffRules`). None: fully off

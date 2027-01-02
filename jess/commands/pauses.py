@@ -25,8 +25,8 @@ from jess.db.models import Space
 class PauseView(BaseModel):
     # None: until resumed
     until: datetime | None
-    # What paused it: itself, its space, or "Pause Jess here" on its task
-    by: Literal["itself", "space", "item"]
+    # What paused it: itself, its space, "Pause Jess here" on its task, or your time off
+    by: Literal["itself", "space", "item", "time_off"]
 
 
 class PauseOverError(CommandError):

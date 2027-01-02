@@ -114,6 +114,7 @@ class MeetingDetail(DecisionKind):
     """The answer is the card's own: the account's next run reads it there, so an undo takes it back."""
 
     name = KIND
+    own_times = ("expires_at",)
     template = Template.FILL_IN
     undated = "Nobody said yet when the meeting is"
 

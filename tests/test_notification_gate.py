@@ -2,12 +2,17 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid7
 
 import pytest
 
 from jess.commands.notifications.gate import AFTER_CHECK_IN, Candidate, Moment, judge
 from jess.commands.notifications.quiet import quiet_times, quiet_until
 from jess.commands.routines.schedule import NamedHours, YourHours
+from jess.commands.scheduling.spans import Span
+from jess.commands.time_off.away import Away, Period
+from jess.commands.time_off.off import OffTimes
+from jess.commands.time_off.rules import TimeOffRules
 from jess.db.notification_models import NotificationKind, NotificationReason
 from tests.test_routine_schedule import EVENINGS, NEW_YORK, OFF, ROME, WORK, at, hours
 
@@ -73,6 +78,20 @@ REMINDER, CHECK_IN, TOGETHER = (
     Candidate(NotificationKind(each), None, None, NOW) for each in ("asked", "check_in", "together")
 )
 Why = NotificationReason
+OFFICE, HOME = uuid7(), uuid7()
+BACK = NOW + 24 * HOUR
+
+
+def off(*spaces: UUID, lets: tuple[NotificationKind, ...] | None = None) -> Moment:
+    """These are off now, of Work and Home. `lets`: what their rules let through, once confirmed."""
+    rules = TimeOffRules() if lets is None else TimeOffRules(notifications=lets)
+    span = Span(NOW - HOUR, BACK)
+    periods = tuple(Period(each, span, rules) for each in spaces)
+    return replace(OPEN, away=Away(periods=periods, off=OffTimes(spaces=frozenset({OFFICE, HOME}))))
+
+
+OF_WORK = replace(DECISION, about=frozenset({OFFICE}))
+OF_BOTH = replace(DECISION, about=frozenset({OFFICE, HOME}))
 
 
 @pytest.mark.parametrize(
@@ -101,6 +120,16 @@ Why = NotificationReason
         (FAILURE, FULL, Why.DAILY_LIMIT, None),
         (REMINDER, FULL, Why.ASKED, None),
         (CHECK_IN, FULL, Why.CHECK_IN, None),
+        # Off: what is about the space waits, unless it is a failure, a reminder or what the rules let through
+        (OF_WORK, off(OFFICE), Why.TIME_OFF, BACK),
+        (OF_WORK, off(OFFICE, lets=(NotificationKind.DECISION,)), Why.BEFORE_CHECK_IN, None),
+        (OF_WORK, off(HOME), Why.BEFORE_CHECK_IN, None),
+        (OF_BOTH, off(OFFICE), Why.BEFORE_CHECK_IN, None),
+        (replace(FAILURE, about=frozenset({OFFICE})), off(OFFICE), Why.FAILED, None),
+        (replace(REMINDER, about=frozenset({OFFICE})), off(OFFICE), Why.ASKED, None),
+        # About no space, it waits only when everything is off
+        (DECISION, off(OFFICE), Why.BEFORE_CHECK_IN, None),
+        (DECISION, off(OFFICE, HOME), Why.TIME_OFF, BACK),
         # What you turned off comes first
         (REMINDER, replace(OPEN, off=frozenset({NotificationKind.ASKED})), Why.KIND_OFF, None),
         (FAILURE, replace(NIGHT, less=frozenset({"routine:brief"})), Why.LESS_OF_THIS, None),

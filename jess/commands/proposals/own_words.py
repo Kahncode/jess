@@ -70,6 +70,7 @@ class _About(BaseModel):
 
 class OwnRuleKind(ApprovalKind):
     name = "proposals.own_rule"
+    own_times = ("expires_at",)
     undated = "Nothing changes until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:

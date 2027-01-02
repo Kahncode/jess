@@ -75,9 +75,9 @@ class OffTimes:
 
 
 async def off_times(session: AsyncSession, within: spans.Span, zone: ZoneInfo) -> OffTimes:
-    """No rules of a period are acted on yet, so each one is fully off, confirmed or not."""
+    """For what is planned. No rules of a period are acted on there yet, so each one is fully off, confirmed or not."""
     names = dict((await session.execute(select(Space.id, Space.name))).all())
-    found = [*await _periods(session, within, zone, names)]
+    found = [each for _, each in await read_periods(session, within, zone, names)]
     holidays = await read_holidays(session, _first(within, zone), _last(within, zone))
     found += _holidays(holidays, names, zone)
     return OffTimes(tuple(sorted(found, key=lambda e: (e.starts_at, e.ends_at, e.space_id))), frozenset(names))
@@ -91,9 +91,10 @@ def _last(within: spans.Span, zone: ZoneInfo) -> date:
     return within.ends_at.astimezone(zone).date()
 
 
-async def _periods(
+async def read_periods(
     session: AsyncSession, within: spans.Span, zone: ZoneInfo, names: Mapping[UUID, str]
-) -> Iterable[Off]:
+) -> list[tuple[TimeOff, Off]]:
+    """Each period with when it is, until it ended when that was before its event said."""
     row, event = TimeOff, CalendarEventRow
     connected = exists().where(CalendarRow.external_id == row.calendar_id)
     near = or_(
@@ -111,8 +112,10 @@ async def _periods(
     found = []
     for each, named in await session.execute(query):
         starts_at, ends_at = times_of(each, zone)
+        if each.ended_at is not None and (ends_at := min(ends_at, each.ended_at)) <= starts_at:
+            continue
         of = {"space_id": each.space_id, "space": names[each.space_id], "why": WhyOff.TIME_OFF}
-        found.append(Off(**of, title=named or "", starts_at=starts_at, ends_at=ends_at))
+        found.append((each, Off(**of, title=named or "", starts_at=starts_at, ends_at=ends_at)))
     return found
 
 

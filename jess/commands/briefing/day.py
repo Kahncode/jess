@@ -16,6 +16,8 @@ from jess.commands.planning.offer_words import length_words
 from jess.commands.research.routine import held_by_a_limit
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.commands.routines.words import counted
+from jess.commands.time_off.about import spaces_of
+from jess.commands.time_off.away import off_now
 from jess.commands.travel.views import TripView
 from jess.commands.zones import zone_or_utc
 from jess.providers.events import Reply
@@ -116,11 +118,30 @@ def _unread(day: DayView) -> list[PartRow]:
     ]
 
 
+async def _without_off(session: AsyncSession, day: DayView, now: datetime) -> DayView:
+    """What is of a space that is off now isn't said, nor counted (tech §3.11)."""
+    if not (off := await off_now(session, now)):
+        return day
+    accounts = {each.connection_id for each in day.calendars}
+    ids = {each.item_id for each in day.tasks} | {each.id for each in day.events} | accounts
+    hidden = {each for each, space_id in (await spaces_of(session, ids)).items() if space_id in off}
+    tasks = [each for each in day.tasks if each.item_id not in hidden]
+    blocks = {each.id for each in day.tasks} - {each.id for each in tasks}
+    return day.model_copy(
+        update={
+            "tasks": tasks,
+            "events": [each for each in day.events if each.id not in hidden],
+            "calendars": [each for each in day.calendars if each.connection_id not in hidden],
+            "trips": [each for each in day.trips if each.event_id not in hidden and each.block_id not in blocks],
+        }
+    )
+
+
 async def _day(
     session: AsyncSession, day_on: date, zone: ZoneInfo, now: datetime
 ) -> tuple[DayView, list[_Thing], set[UUID]]:
     """What is still to come of it."""
-    day = await read_day(session, day_on, zone)
+    day = await _without_off(session, await read_day(session, day_on, zone), now)
     outside = await outside_items(session, {each.item_id for each in day.tasks})
     return day, [each for each in _things(day, outside) if each.ends_at > now], outside
 

@@ -19,6 +19,7 @@ from jess.commands.layer import Command
 
 class PartCard(DecisionKind):
     name = CARD
+    own_times = ("decide_by",)
     template = Template.CONFIRM
     # Later leaves it in the Inbox: the parts can be answered on any day
     stays = True

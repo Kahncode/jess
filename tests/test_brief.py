@@ -75,6 +75,7 @@ async def test_the_card_kept_turns_them_on_but_for_those_turned_off(desk: Briefi
     ships = await desk.ship()
     assert {key: each["is_on"] for key, each in ships.items()} == {
         "brief": False,
+        "return_briefing": False,
         "wrap": False,
         "weekly_review": False,
         "goals_review": False,
@@ -84,13 +85,19 @@ async def test_the_card_kept_turns_them_on_but_for_those_turned_off(desk: Briefi
     kept = await desk.keep(ships["wrap"]["id"])
     assert kept["value"]["marks"]["routines"] == "confirmed"
     is_on = {key: each["is_on"] for key, each in (await desk.shipped()).items()}
-    assert is_on == {"brief": True, "wrap": False, "weekly_review": False, "goals_review": False}
+    assert is_on == {
+        "brief": True,
+        "return_briefing": True,
+        "wrap": False,
+        "weekly_review": False,
+        "goals_review": False,
+    }
 
     await desk.write("POST", f"/activity/{kept['change_set_id']}/undo")
     assert not (await desk.shipped())["brief"]["is_on"]
     # One you removed is yours to be without
     await desk.write("DELETE", f"/routines/{ships['brief']['id']}")
-    assert (await desk.ship()).keys() == {"wrap", "weekly_review", "goals_review"}
+    assert (await desk.ship()).keys() == {"return_briefing", "wrap", "weekly_review", "goals_review"}
 
 
 @pytest.mark.parametrize(

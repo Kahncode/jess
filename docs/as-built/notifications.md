@@ -36,7 +36,8 @@ what decides changes, such as your windows or settings.
 
 1. **Off, or "Less of this":** refused. It stays in the Inbox; a task you do together has its chat in Chats, here and
    wherever else it is refused.
-2. **Time off:** a hook that lets everything through (M17).
+2. **[Time off](time-off.md#what-waits-while-you-are-off):** held until you are back, when every space it is about is
+   off, or everything is for one about no space. Failures and reminders come through, or what your confirmed rules say.
 3. **Quiet hours** (`quiet.py`): outside all your windows, in the zone you are in. Held until they end. A reminder and a
    check-in come through. Without any window, no time is quiet.
 4. **Your daily limit**, if you set one: over it, refused. It counts what went out since midnight, in the app too, a

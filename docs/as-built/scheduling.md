@@ -249,6 +249,7 @@ How long things take you, and how much you get done ([features §9c](../spec/fea
     slipped, or taken by an event.
   - `day_times`: where each past day's time went: done, slipped, slipped with an event in its place, and the minutes of
     meetings, of which [time off](time-off.md) is none. A day your calendars don't tell stays as it was.
+    A day some space was off, for time off or a public holiday, is noted as `off`: nothing is learned from it.
   - `block_changes`: each block you move or give another length, in Jess or in Google, written and undone with the
     change itself (`changes.py`). A shorter block of a task that can be split is a split: it says nothing of the task's
     length.

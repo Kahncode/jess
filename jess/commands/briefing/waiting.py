@@ -11,6 +11,7 @@ from jess.commands.mail_follow_ups.standing import Stands, standing
 from jess.commands.mail_replies.kept import draft_row
 from jess.commands.mail_replies.offering import cards_of
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.time_off.away import off_now
 from jess.commands.zones import zone_or_utc
 from jess.db.connection_models import Connection
 from jess.db.item_models import Item, WaitingOn
@@ -48,6 +49,7 @@ async def _on_emails(session: AsyncSession, now: datetime) -> tuple[list[PartRow
     zone, rows, said = await zone_or_utc(session), list[PartRow](), set[UUID]()
     query = select(MailFollow).join(Connection, Connection.id == MailFollow.connection_id)
     query = query.where(Connection.mail, Connection.account_id.is_not(None)).order_by(MailFollow.id)
+    query = query.where(Connection.space_id.not_in(await off_now(session, now)))
     for follow in (await session.execute(query)).scalars().all():
         stands = await standing(session, follow, zone)
         draft = await draft_row(session, follow.draft_id) if follow.draft_id else None

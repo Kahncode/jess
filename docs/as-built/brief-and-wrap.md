@@ -1,6 +1,7 @@
 # The morning brief and the evening wrap
 
-Two [routines](routines.md) Jess ships ([features §10](../spec/features/05-routines-and-daily-work.md);
+With the [return briefing](#the-return-briefing), three [routines](routines.md) Jess ships
+([features §10](../spec/features/05-routines-and-daily-work.md);
 `jess/commands/briefing/` for their parts, `jess/commands/routines/shipped.py` for the routines,
 `jess/api/send_list.py`). Code picks and orders everything they show. A model words the first lines at most.
 
@@ -16,6 +17,8 @@ Two [routines](routines.md) Jess ships ([features §10](../spec/features/05-rout
   routine.
 - **Late:** the brief is useful until noon, the wrap until midnight. Past that, it is on the
   [missed card](time-engine.md#time-engine).
+- **Off:** neither comes while everything is off, and what is about a space that is off is
+  [left out](time-off.md#what-waits-while-you-are-off).
 - **After what slipped:** at work's end `plan.slipped` looks for new times. The two wait for it and the job it queues
   (`Routine.holds_back`), three minutes at most.
 
@@ -77,9 +80,29 @@ doesn't send from, while its mail is connected.
   on at once, and turns the wrap's part off. With no time it goes back (409 `no_wrap` when you removed the wrap).
 - `GET /api/send-list` gives the messages, the oldest first, and its own routine if it has one.
 
+## The return briefing
+
+`return_briefing` comes in place of the brief on the first morning you are back from [time off](time-off.md), and on no
+other day (`jess/commands/routines/returning.py`, pure).
+
+- **When:** the first time of its schedule, the start of your first window, once the time off of a space is over. After
+  time off work, that is the first day with a window for work: Monday, not Saturday. What ended before the same morning
+  is one briefing. Turned off, paused or with no part left, the brief comes as usual.
+- **Of what:** the spaces you are back in, since the first of them went off. What is about no space is there once
+  everything had been off at the same time.
+
+| Part (`jess/commands/briefing/returning.py`) | What |
+| --- | --- |
+| `return.needs_you` | the open cards with a time to decide by and the failures, the soonest first; the invitations to come that nobody answered; the emails that need an answer |
+| `return.waited` | what was prepared or asked with no hurry; then each approval that expired meanwhile: "Expired, so I did nothing" |
+| `return.happened` | the tasks Jess finished, what else it did, what came in, and how many emails were sorted |
+
+Ten rows of each sort at most, then how many more there are. Code picks and orders them, so it is whole without a model.
+
 ## Tests
 
-`tests/test_brief.py`, `tests/test_wrap.py` and `tests/test_send_list.py`, on `tests/briefing_desk.py`;
+`tests/test_while_off.py` (the return briefing), `tests/test_brief.py`, `tests/test_wrap.py` and
+`tests/test_send_list.py`, on `tests/briefing_desk.py`;
 `tests/test_brief_security.py` (a subject that gives orders to a model that obeys).
 
 Their screens are [Today's](web-today.md#the-morning-brief-and-the-evening-wrap).

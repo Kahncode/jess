@@ -1,5 +1,5 @@
 """
-The next wake of each routine, kept at its next time (tech §3.13): your windows, your time zone or the routine changed.
+The next wake of each routine, kept at its next time (tech §3.13) once your windows, time zone, time off or it changed.
 
 Run at the end of every change set that wrote one of them, an undo's too. A time you moved by hand stays, and a wake
 that is due already runs. One that starts on an event has a wake only then (`watching`). A routine that ran today, or this week, waits for the next one.
@@ -78,4 +78,6 @@ def _still_to_come(holds: Holds, now: datetime, ran_at: datetime | None) -> bool
     return ran_at is None or ran_at < holds.moved_from
 
 
-follow_tables({"windows", "time_ranges", "settings", "trips", "made_routines", "routine_parts"}, follow_hours)
+follow_tables(
+    {"windows", "time_ranges", "settings", "trips", "made_routines", "routine_parts", "time_off"}, follow_hours
+)

@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -11,6 +11,7 @@ from jess.commands.mail_replies.kept import open_in
 from jess.commands.mail_replies.offering import cards_of
 from jess.commands.people.views import Channel
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.time_off.away import off_now
 from jess.db.connection_models import Connection
 from jess.db.mail_models import EmailRow
 from jess.db.mail_sorting_models import MailCorrection, SortedEmail
@@ -26,7 +27,7 @@ async def mail_is_connected(session: AsyncSession) -> bool:
     return (await session.execute(query.limit(1))).first() is not None
 
 
-async def _to_answer(session: AsyncSession, now: datetime) -> list[EmailRow]:
+async def _to_answer(session: AsyncSession, since: datetime, of: ColumnElement[bool], most: int) -> list[EmailRow]:
     """The last one of each thread you didn't answer: from someone you know first, then whoever waits longest."""
     email, later = EmailRow, aliased(EmailRow)
     answered = select(later.id).where(
@@ -37,10 +38,10 @@ async def _to_answer(session: AsyncSession, now: datetime) -> list[EmailRow]:
         .join(Connection, Connection.id == email.connection_id)
         .join(SortedEmail, SortedEmail.email_id == email.id)
         .outerjoin(MailCorrection, MailCorrection.email_id == email.id)
-        .where(Connection.mail, Connection.account_id.is_not(None), ~email.sent, email.at > now - _WITHIN)
+        .where(Connection.mail, Connection.account_id.is_not(None), ~email.sent, email.at > since)
         .where(SortedEmail.outcome == "sorted", or_(MailCorrection.matters.is_(True), SortedEmail.needs_you.is_(True)))
         .where(func.coalesce(MailCorrection.matters, True), SortedEmail.calls_for.contains(["reply"]))
-        .where(~answered.exists())
+        .where(~answered.exists(), of)
         .order_by(email.connection_id, email.thread_id, email.at.desc(), email.id.desc())
         .ext(distinct_on(email.connection_id, email.thread_id))
     )
@@ -50,13 +51,19 @@ async def _to_answer(session: AsyncSession, now: datetime) -> list[EmailRow]:
         ContactAddress.claimed_by.is_(None),
         ContactAddress.person_id.is_not(None),
     )
-    query = select(email).where(email.id.in_(last)).order_by(known.exists().desc(), email.at, email.id).limit(MOST)
+    query = select(email).where(email.id.in_(last)).order_by(known.exists().desc(), email.at, email.id).limit(most)
     return list((await session.execute(query)).scalars())
 
 
 async def to_answer(session: AsyncSession, _: NoSettings, now: datetime) -> list[PartRow]:
+    on = Connection.space_id.not_in(await off_now(session, now))
+    return await answer_rows(session, now - _WITHIN, on, MOST)
+
+
+async def answer_rows(session: AsyncSession, since: datetime, of: ColumnElement[bool], most: int) -> list[PartRow]:
+    """`of`: which accounts."""
     rows = []
-    for email in await _to_answer(session, now):
+    for email in await _to_answer(session, since, of, most):
         draft = await open_in(session, email.connection_id, email.thread_id)
         cards = await cards_of(session, draft, lock=False) if draft is not None else []
         link = RowLink(to="decision", id=str(cards[0].id)) if cards else RowLink(to="email", id=str(email.id))
