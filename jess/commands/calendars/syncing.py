@@ -16,7 +16,6 @@ from pydantic import BaseModel
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.calendars.reading import AccountRead, period_to_copy, read_account
 from jess.commands.calendars.saving import save_events, save_problem, your_addresses
 from jess.commands.connections.broker import calendars_through
@@ -27,6 +26,7 @@ from jess.commands.connections.views import read_row
 from jess.commands.layer import Actor, execute
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SecretsUnavailableError, VaultCannotOpenError
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarSync
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.providers.calendars import CalendarProvider
@@ -107,6 +107,7 @@ async def sync_accounts(
     await _close_agreed(session)
     await _follow_offers(session, now)
     await _look_for_time_off(session, now)
+    await _follow_trips(session, now)
     return unread
 
 
@@ -219,6 +220,12 @@ async def _look_for_time_off(session: AsyncSession, now: datetime) -> None:
     from jess.commands.time_off.looking import look_for_time_off  # noqa: PLC0415 - as above
 
     await look_for_time_off(session, now)
+
+
+async def _follow_trips(session: AsyncSession, now: datetime) -> None:
+    from jess.commands.trips.following import follow_trips  # noqa: PLC0415 - as above
+
+    await follow_trips(session, now)
 
 
 async def _close_agreed(session: AsyncSession) -> None:

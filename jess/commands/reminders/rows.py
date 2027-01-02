@@ -16,7 +16,8 @@ from jess.commands.conditions.setting import add_condition, refuse_past, remove_
 from jess.commands.items.common import ItemClosedError, Status, get_item, quoted
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.reminders.views import At, BeforeDue, ReminderWhen
-from jess.commands.series.engine import ZoneMode, active_series, home_zone, oldest_open
+from jess.commands.series.engine import ZoneMode, active_series, oldest_open
+from jess.commands.zones import current_zone
 from jess.db.models import Item
 from jess.db.reminder_models import Reminder
 from jess.db.user import require_user
@@ -37,21 +38,22 @@ async def remindable(session: AsyncSession, item_id: UUID) -> Item:
 
 
 async def _before_due(session: AsyncSession, item: Item) -> None:
-    """A due date to count from, and the zone it is in: the series' own, or the home zone."""
+    """A due date to count from, and the zone it is in: the series' own, or yours."""
     series = await active_series(session, item.id)
     if series is not None and await oldest_open(session, item.id) is not None:
         if series.zone_mode != ZoneMode.FIXED:
-            await home_zone(session)
+            await current_zone(session)
         return
     if item.due is None:
         raise NoDueDateError(item.title)
-    await home_zone(session)
+    await current_zone(session)
 
 
 async def columns(session: AsyncSession, item: Item, when: ReminderWhen) -> dict[str, Any]:
     """The reminder's columns for `when`, its condition written first."""
     values: dict[str, Any] = {"kind": when.kind, "at": None, "days_before": None, "time_of_day": None}
-    values |= {"condition_id": None, "snoozed_until": None, "last_for": None, "occurrence_id": None}
+    values |= {"condition_id": None, "snoozed_until": None, "last_for": None, "last_local": None}
+    values |= {"occurrence_id": None}
     if isinstance(when, At):
         await refuse_past(session, when.at)
         return values | {"at": when.at}

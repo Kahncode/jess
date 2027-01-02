@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import DateTime, Select, Uuid, and_, cast, func, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,19 +42,19 @@ class Touched:
     how: Touch
 
 
-def _planned(zone: ZoneInfo) -> list[Select]:
+def _planned() -> list[Select]:
     """Its times, those to come included, and those it had that passed: a time planned again leaves no other trace."""
     block, passed = PlannedBlock, PassedTime
-    day_ends = func.timezone(zone.key, cast(block.on_date + 1, DateTime))
+    day_ends = func.jess_your_moment(cast(block.on_date + 1, DateTime), type_=DateTime(timezone=True))
     return [
         select(block.item_id, literal(Touch.PLANNED.value), func.coalesce(block.ends_at, day_ends)),
         select(passed.item_id, literal(Touch.PLANNED.value), passed.ends_at),
     ]
 
 
-def _chosen(zone: ZoneInfo) -> Select:
+def _chosen() -> Select:
     """Until the end of the week it was chosen for."""
-    ends = func.timezone(zone.key, cast(WeekObjective.week + WEEK.days, DateTime))
+    ends = func.jess_your_moment(cast(WeekObjective.week + WEEK.days, DateTime), type_=DateTime(timezone=True))
     return select(WeekObjective.item_id, literal(Touch.CHOSEN.value), ends)
 
 
@@ -91,10 +90,10 @@ def _edited() -> Select:
     )
 
 
-async def read_touches(session: AsyncSession, zone: ZoneInfo) -> dict[UUID, dict[Touch, datetime]]:
+async def read_touches(session: AsyncSession) -> dict[UUID, dict[Touch, datetime]]:
     """For each item, the last time of each kind."""
     added = select(Item.id.label("item_id"), literal(Touch.ADDED.value).label("how"), Item.created_at.label("at"))
-    every = union_all(added, *_planned(zone), _chosen(zone), *_worked_on(), _edited()).subquery()
+    every = union_all(added, *_planned(), _chosen(), *_worked_on(), _edited()).subquery()
     query = select(every.c.item_id, every.c.how, func.max(every.c.at)).group_by(every.c.item_id, every.c.how)
     found: dict[UUID, dict[Touch, datetime]] = {}
     for item_id, how, at in await session.execute(query):

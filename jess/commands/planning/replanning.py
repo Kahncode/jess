@@ -59,8 +59,8 @@ from jess.commands.planning.writing import (
     events_of,
 )
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.series.engine import NoTimeZoneError
 from jess.commands.travel.following import queue_travel
+from jess.commands.zones import NoTimeZoneError
 from jess.db.fencing import RunStoppedError
 from jess.db.item_models import Item
 from jess.db.pause import JessIsUpdatingError
@@ -129,12 +129,8 @@ async def _refuse(work: Work, run: PlanRunView, refusal: Refusal) -> None:
         if not await is_running(session, run.id):
             return
         await end_run(session, run.id, refusal=refusal)
-        summary = (
-            "Couldn't plan a task with your exception"
-            if run.kind is PlanRunKind.EXCEPTION
-            else "Couldn't plan your week"
-        )
-        await record_failure(session, actor=Actor.JESS, summary=summary, failure=why_words(refusal))
+        what = "a task with your exception" if run.kind is PlanRunKind.EXCEPTION else "your week"
+        await record_failure(session, actor=Actor.JESS, summary=f"Couldn't plan {what}", failure=why_words(refusal))
 
 
 @dataclass
@@ -207,7 +203,10 @@ class _Planning:
 
     async def _read(self, now: datetime) -> Gathered:
         async with self.work.transaction() as session:
-            return await gather(session, now, self._held, self._focus, self.of.week)
+            return await self._read_in(session, now)
+
+    async def _read_in(self, session: AsyncSession, now: datetime) -> Gathered:
+        return await gather(session, now, self._held, self._focus, self.of.week, self.of.keep_day)
 
     async def _with_travel(self, gathered: Gathered) -> Week:
         """The week with the time to get around. What Google Maps doesn't tell counts for nothing: never a guess."""
@@ -221,7 +220,7 @@ class _Planning:
                 if (calendar := await jess_calendar(session)) is None:
                     raise RefusedError(Refusal(why=WhyRefused.NO_JESS_CALENDAR))
                 await hold_syncs(session, {calendar.account_id})
-                if await gather(session, now, self._held, self._focus, self.of.week) != gathered:
+                if await self._read_in(session, now) != gathered:
                     return False
                 await self._record(session, calendar, replace(gathered, week=week), plan)
                 # The trips of the blocks as they are now
@@ -290,7 +289,7 @@ class _Planning:
             until = gathered.week.period.ends_at
             exception = AllowedException(item_id=focus.item_id, rule_id=focus.rule_id, until=until)
         sent, events = await events_of(session, calendar, changes)
-        command = command_for(self.of.id, changes, events, flags, exception)
+        command = command_for(self.of.id, changes, events, flags, exception, keep_day=self.of.keep_day)
         if sent:
             done = await write_events(session, self.client, sent, command, actor=Actor.JESS, now=self.clock())
         else:

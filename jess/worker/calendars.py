@@ -1,4 +1,4 @@
-"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the look for what slipped, the sorting of new mail, following up on emails, the notes before meetings, the research before tasks, keeping in touch, the tidying of the brain and the upkeep of scripts and skills, and adds the routines Jess ships to an instance set up before them (`jess.commands.calendars`)."""
+"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the look for what slipped, the sorting of new mail, following up on emails, the notes before meetings, finding trips, the research before tasks, keeping in touch, the tidying of the brain and the upkeep of scripts and skills, and adds the routines Jess ships to an instance set up before them (`jess.commands.calendars`)."""
 
 import asyncio
 from datetime import UTC, datetime
@@ -18,6 +18,7 @@ from jess.commands.research.routine import turn_on as research_tasks
 from jess.commands.routines.shipped import ship
 from jess.commands.slow_burn.preparing import turn_on as prepare_slow_burn
 from jess.commands.tidying.routine import turn_on as tidy_the_brain
+from jess.commands.trips.routine import turn_on as find_trips
 from jess.commands.upkeep.routine import turn_on as keep_in_order
 from jess.db.database import Database
 from jess.db.pause import is_read_only
@@ -41,6 +42,7 @@ async def poll_pass(database: Database, now: datetime) -> None:
             await sort_mail(session, now)
             await follow_up(session, now)
             await make_notes(session, now)
+            await find_trips(session, now)
             await research_tasks(session, now)
             await keep_in_touch(session, now)
             await tidy_the_brain(session, now)

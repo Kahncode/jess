@@ -29,7 +29,7 @@ from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.runs.failing import failure_beside
 from jess.commands.runs.registry import RoutineName
 from jess.commands.runs.routines import EXAMPLE, RunRoutineNow, label
-from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Decision
 from jess.db.notification_models import NotificationKind
 
@@ -116,23 +116,19 @@ def as_markdown(text: str | None) -> str | None:
     return text or None
 
 
-async def home_zone(session: AsyncSession) -> ZoneInfo:
-    return ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
-
-
 def day_words(at: date) -> str:
     """Such as "Mon 14/12"."""
     return f"{_DAYS[at.weekday()]} {at:%d/%m}"
 
 
 async def day(session: AsyncSession, at: datetime) -> str:
-    """The day, in the user's home time zone: "Mon 14/12"."""
-    return day_words(at.astimezone(await home_zone(session)))
+    """The day, where the user is: "Mon 14/12"."""
+    return day_words(at.astimezone(await zone_or_utc(session)))
 
 
 async def when(session: AsyncSession, at: datetime) -> str:
-    """The time, in the user's home time zone, as `time_words` says it."""
-    return time_words(at, await database_now(session), await home_zone(session))
+    """The time, where the user is, as `time_words` says it."""
+    return time_words(at, await database_now(session), await zone_or_utc(session))
 
 
 def time_words(at: datetime, now: datetime, zone: ZoneInfo) -> str:

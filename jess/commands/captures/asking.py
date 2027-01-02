@@ -14,7 +14,6 @@ from sqlalchemy import insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.placing import Placed, Placing
 from jess.commands.captures.reading import Reading
 from jess.commands.captures.said_in import reading_of, source_of
@@ -35,6 +34,7 @@ from jess.commands.decisions.views import DecisionState, DecisionView, database_
 from jess.commands.items.common import OriginKind, Preset
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.commands.planning.arriving import look_again
+from jess.commands.zones import zone_or_utc
 from jess.db.agent import agent_of
 from jess.db.capture_models import Capture, CaptureThing
 from jess.db.models import Decision, Item

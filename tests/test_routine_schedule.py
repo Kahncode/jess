@@ -9,7 +9,7 @@ from jess.commands.routines.schedule import AtTime, Follows, FollowsHours, Named
 from jess.commands.scheduling.hours import Hours
 
 ROME = ZoneInfo("Europe/Rome")
-FIRST, WORK_END, WEEK_END = (FollowsHours(follows=each) for each in Follows)
+FIRST, WORK_END, WEEK_END, QUARTER_END = (FollowsHours(follows=each) for each in Follows)
 
 
 def hours(*weekly: tuple[int, str, str], dates: tuple[dict[str, object], ...] = ()) -> Hours:
@@ -29,6 +29,16 @@ OFF = NamedHours(
     hours(*((day, "09:00", "18:00") for day in range(5)), dates=({"on": "2027-01-05", "ranges": []},)), ROME, work=True
 )
 NEW_YORK = NamedHours(hours((0, "09:00", "17:00")), ZoneInfo("America/New_York"), work=True)
+QUARTER_FRIDAYS = AtTime.model_validate({"at": "10:00", "days": [4], "quarterly": True})
+# Off for the whole of the last week of March
+OFF_IN_MARCH = NamedHours(
+    hours(
+        *((day, "09:00", "18:00") for day in range(5)),
+        dates=tuple({"on": f"2027-03-{day}", "ranges": []} for day in (29, 30, 31)),
+    ),
+    ROME,
+    work=True,
+)
 FIRST_OF_MONTH = AtTime.model_validate({"at": "10:00", "days": [0, 5], "monthly": True})
 
 
@@ -51,6 +61,13 @@ FIRST_OF_MONTH = AtTime.model_validate({"at": "10:00", "days": [0, 5], "monthly"
         ([NEW_YORK], FIRST, at(4, 8), at(4, 15)),
         ([WORK], AtTime.model_validate({"at": "07:30", "days": [6]}), at(4, 8), at(10, 7, 30)),
         # The 2nd is the first Saturday, before any Monday
+        # The last week of March has three days in the quarter, of which Monday the 29th is the first for work
+        ([WORK, EVENINGS], QUARTER_END, at(4, 8), datetime(2027, 3, 29, 9, tzinfo=ROME)),
+        ([WORK], QUARTER_END, datetime(2027, 3, 29, 9, tzinfo=ROME), datetime(2027, 6, 28, 9, tzinfo=ROME)),
+        ([OFF_IN_MARCH], QUARTER_END, at(4, 8), datetime(2027, 3, 22, 9, tzinfo=ROME)),
+        ([], QUARTER_END, at(4, 8), None),
+        # That week has no Friday before April
+        ([], QUARTER_FRIDAYS, at(4, 8), datetime(2027, 3, 26, 10, tzinfo=ROME)),
         ([], FIRST_OF_MONTH, at(1, 8), at(2, 10)),
         ([], FIRST_OF_MONTH, at(2, 10), datetime(2027, 2, 1, 10, tzinfo=ROME)),
     ],

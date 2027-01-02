@@ -1,12 +1,12 @@
 """
 Next week's objectives (features §7, §10): what Jess suggests, and what you keep.
 
-Those not done come first, then what you just said is for next week, what is due, and the next steps of your goals and
-your projects. Nothing is chosen until you keep it. What you take out isn't suggested at the next review.
+Those not done come first, then what you just said is for next week, what is due, and the next steps of your goals, those
+behind first, and of your projects. Nothing is chosen until you keep it. What you take out isn't suggested at the next review.
 """
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Self
@@ -16,6 +16,8 @@ from pydantic import BaseModel
 from sqlalchemy import delete, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.goals.views import Goals, read_all
+from jess.commands.goals.work import GOALS
 from jess.commands.items.common import OPEN_STATUSES, ItemRef, Owner, Preset, Status
 from jess.commands.items.lists import ItemSummary, listed, summaries
 from jess.commands.items.next_step import Tree, read_tree
@@ -24,12 +26,13 @@ from jess.commands.objectives.commands import SuggestedIds, choose, dismiss, ope
 from jess.commands.objectives.views import Chosen, Objective, read_week
 from jess.commands.objectives.weeks import WEEK, same_week
 from jess.commands.planning.days import read_days
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.last_week import How, read_last_week
 from jess.commands.reviews.loose_ends import taken_on
 from jess.commands.reviews.rows import get_open, previous
 from jess.db.item_models import Item, ItemLink
 from jess.db.planning_models import WeekObjective
-from jess.db.review_models import ReviewLeftOut, WeeklyReview
+from jess.db.review_models import Review, ReviewLeftOut
 from jess.db.series_models import Series
 from jess.db.user import require_user
 
@@ -69,7 +72,7 @@ class NextWeek(BaseModel):
     free_min: int | None
 
 
-async def read_next_week(session: AsyncSession, review: WeeklyReview, now: datetime) -> NextWeek:
+async def read_next_week(session: AsyncSession, review: Review, now: datetime) -> NextWeek:
     chosen = await read_week(session, review.week)
     kept = {each.item.id for each in chosen.objectives}
     suggestions = await _suggestions(session, review, chosen.suggestions, kept)
@@ -93,7 +96,7 @@ def left_of(item: ItemSummary) -> int | None:
     return item.estimate_min
 
 
-async def _left_out(session: AsyncSession, review: WeeklyReview | None) -> set[UUID]:
+async def _left_out(session: AsyncSession, review: Review | None) -> set[UUID]:
     if review is None:
         return set()
     query = select(ReviewLeftOut.item_id).where(ReviewLeftOut.review_id == review.id)
@@ -101,7 +104,7 @@ async def _left_out(session: AsyncSession, review: WeeklyReview | None) -> set[U
 
 
 async def _suggestions(
-    session: AsyncSession, review: WeeklyReview, carried: list[Chosen], kept: set[UUID]
+    session: AsyncSession, review: Review, carried: list[Chosen], kept: set[UUID]
 ) -> list[Suggested]:
     done = {each.item.id for each in await read_last_week(session, review.week) if each.how is How.DONE}
     # One you took out is no longer carried over: that is kept on its last choice
@@ -114,7 +117,8 @@ async def _suggestions(
     before = await _left_out(session, await previous(session, review.week))
     said, tree = await taken_on(session, review.id), await read_tree(session)
     new: dict[UUID, WhySuggested] = {}
-    for item_id, why in _new(tree, said, await _due(session, review.week), await _goals(session)):
+    due, behind = await _due(session, review.week), _steps_behind(await read_all(session, tree=tree))
+    for item_id, why in _new(tree, said, due, behind, await _goals(session)):
         # What it is in stands for it, and it for what it is in
         around = {*tree.line(item_id), *tree.everything_under(item_id)}
         if not around & (known | new.keys()) and (why is WhySuggested.YOU_SAID or not around & before):
@@ -122,9 +126,13 @@ async def _suggestions(
     return found + await _suggested(session, tree, review.week, dict(list(new.items())[:_MOST_NEW]))
 
 
-def _new(tree: Tree, said: list[UUID], due: list[UUID], goals: set[UUID]) -> Iterator[tuple[UUID, WhySuggested]]:
+def _new(
+    tree: Tree, said: list[UUID], due: list[UUID], behind: Iterable[UUID], goals: set[UUID]
+) -> Iterator[tuple[UUID, WhySuggested]]:
     yield from ((each, WhySuggested.YOU_SAID) for each in said if each in tree.rows and _is_open(tree, each))
     yield from ((each, WhySuggested.DUE) for each in due if each in tree.rows and _is_yours_now(tree, each))
+    # Never ahead of what is due (D204)
+    yield from ((each, WhySuggested.GOAL) for each in behind)
     steps = list(_steps(tree, goals))
     yield from ((each, WhySuggested.GOAL) for each, of_goal in steps if of_goal)
     yield from ((each, WhySuggested.PROJECT) for each, of_goal in steps if not of_goal)
@@ -138,6 +146,23 @@ def _is_yours_now(tree: Tree, item_id: UUID) -> bool:
     row = tree.rows[item_id]
     paused = any(tree.rows[each].jess_paused for each in tree.line(item_id))
     return _is_open(tree, item_id) and row.owner != Owner.JESS and not paused and not tree.is_held(item_id)
+
+
+def _steps_behind(goals: Goals) -> Iterator[UUID]:
+    """The next steps of each goal that is behind: of all that serves it or is in it, the goals in those included."""
+    tree = goals.served.tree
+
+    def yours(item_id: UUID) -> bool:
+        return _is_yours_now(tree, item_id)
+
+    for goal_id in goals.behind():
+        if not yours(goal_id):
+            continue
+        for each in goals.served.branches(goal_id):
+            if tree.is_leaf(each) and yours(each) and tree.rows[each].preset not in GOALS:
+                yield each
+            elif (step := tree.step(each, yours)) is not None:
+                yield step.id
 
 
 def _steps(tree: Tree, goals: set[UUID]) -> Iterator[tuple[UUID, bool]]:
@@ -188,6 +213,16 @@ async def _suggested(session: AsyncSession, tree: Tree, week: date, new: dict[UU
     ]
 
 
+async def leave_out(session: AsyncSession, review: Review, left: set[UUID]) -> None:
+    """What you took out, in a command: it isn't suggested again."""
+    known = select(ReviewLeftOut.item_id).where(ReviewLeftOut.review_id == review.id)
+    there = select(Item.id).where(Item.id.in_(left), Item.id.not_in(known)).order_by(Item.id)
+    ids = {"user_id": await require_user(session), "review_id": review.id}
+    rows = [{"id": uuid.uuid7(), "item_id": each} | ids for each in (await session.execute(there)).scalars()]
+    if rows:
+        await session.execute(insert(ReviewLeftOut), rows)
+
+
 class KeepObjectives(Command[None]):
     """
     Next week's objectives, settled: those kept are chosen, those left are not, nor suggested at the next review.
@@ -201,7 +236,7 @@ class KeepObjectives(Command[None]):
     left: SuggestedIds = ()
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        review = await get_open(session, self.review_id)
+        review = await get_open(session, self.review_id, ReviewKind.WEEKLY)
         kept, left = list(dict.fromkeys(self.kept)), set(self.left) - set(self.kept)
         if kept:
             await open_items(session, kept)
@@ -211,16 +246,8 @@ class KeepObjectives(Command[None]):
         if left:
             await session.execute(delete(WeekObjective).where(WeekObjective.item_id.in_(left), same_week(review.week)))
             await dismiss(session, left, review.week)
-            await self._leave_out(session, review, left)
+            await leave_out(session, review, left)
         return Done(f"Kept {len(kept)} and left {len(left)} for the week of {review.week.isoformat()}", None)
-
-    async def _leave_out(self, session: AsyncSession, review: WeeklyReview, left: set[UUID]) -> None:
-        known = select(ReviewLeftOut.item_id).where(ReviewLeftOut.review_id == review.id)
-        there = select(Item.id).where(Item.id.in_(left), Item.id.not_in(known)).order_by(Item.id)
-        ids = {"user_id": await require_user(session), "review_id": review.id}
-        rows = [{"id": uuid.uuid7(), "item_id": each} | ids for each in (await session.execute(there)).scalars()]
-        if rows:
-            await session.execute(insert(ReviewLeftOut), rows)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

@@ -78,7 +78,7 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 
 ## Kept in order
 
-`jess/commands/tidying/` (D172): the routine `brain.tidy`, Sundays at 05:00 at home, or as [moved in Automations](backend.md#automations). It turns on by itself once the brain has a page and Jess has a key for the models.
+`jess/commands/tidying/` (D172): the routine `brain.tidy`, Sundays at 05:00 [where you are](trips.md), or as [moved in Automations](backend.md#automations). It turns on by itself once the brain has a page and Jess has a key for the models.
 
 - **Code finds what to look at** (`looking.py`): the pages changed since they were last looked at (`tidied_pages`, by a hash of the text and of the links that lead nowhere). Beside each go the pages that may be the same person or thing, by a known address both have or by names that are nearly the same ("Marta" and "Marta Lind", or one sign apart, never with other numbers), and those a link to nothing may have meant. A link is given to the model only with every page it may mean. A changed page with two facts or more is read for what contradicts. The rest is noted as looked at without a model, and a week with no change is skipped.
 - **One group a run** (`tidying_run.py`, job `brain.tidy_run`): at most 5 pages, and 50 groups a week. One typed call of the model for `classifier`, with no tool, names the pages that are the same, the links and the pages they meant, and the facts that can't both be true, all by the numbers it was given. What failed, or went over the spending limit, waits for the next Sunday. So does a page someone else changed while the model was answering. Claims go through the [gate](outside-words.md) and taint the run.

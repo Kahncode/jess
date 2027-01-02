@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, and_, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import times_of, zone_or_utc
+from jess.commands.calendars.days import times_of
 from jess.commands.followers import follow_tables
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.scheduling import spans
@@ -25,6 +25,7 @@ from jess.commands.scheduling.windows import WindowView, list_windows
 from jess.commands.series import clock
 from jess.commands.series.rules import comes_at
 from jess.commands.time_off.rows import When, end, off_in
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.connection_models import CalendarRow, Connection
 from jess.db.time_off_models import TimeOff

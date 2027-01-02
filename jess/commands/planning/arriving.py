@@ -26,8 +26,8 @@ from jess.commands.planning.taken import for_every_space, taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.scheduling import spans
 from jess.commands.series import clock
-from jess.commands.series.engine import NoTimeZoneError
 from jess.commands.time_off.off import off_times
+from jess.commands.zones import NoTimeZoneError
 from jess.db.models import Item
 from jess.db.planning_models import NewTask, PlanRun, SeenConflict
 from jess.db.user import require_user

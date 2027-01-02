@@ -61,6 +61,8 @@ _NEVER = frozenset(
         # Those of the interview, which runs no script
         "writing_ask",
         "writing_propose",
+        # It names a page to read from then on, as the user says in a chat
+        "goals_measure",
         # It writes a script itself, for what the user asks a chat
         "tell_me_when",
     }
@@ -74,6 +76,7 @@ _READS = {
     "days_": "your calendars",
     "drive_": "your Drive",
     "event_": "your calendars",
+    "goals_": "your goals",
     "import_app_": "an app you connected",
     "items_": "your tasks",
     "labels_": "your labels",
@@ -82,13 +85,14 @@ _READS = {
     "people_": "the people you know",
     "plan_": "your plan",
     "read_source": "your files",
-    "review_": "your weekly review",
+    "review_": "your reviews",
     "routine": "your routines",
     "rules_": "your settings",
     "search_sources": "your files",
     "settings_": "your settings",
     "sources_": "your files",
     "spaces_": "your labels",
+    "trips_": "your trips",
 }
 # Every script with a tool starts in their folder
 _TASK_FILES = "the files of its task"

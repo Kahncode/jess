@@ -15,13 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from jess.commands.places.maps_key import maps_key_id
-from jess.commands.series.engine import NoTimeZoneError, home_zone
 from jess.commands.settings import read_settings
 from jess.commands.travel.between import Around, Between, Key, betweens_of
 from jess.commands.travel.rows import TripRow, WriteTravel, read_rows
 from jess.commands.travel.rules import TravelMode, read_travel_rules
 from jess.commands.travel.stops import read_stops
 from jess.commands.travel.times import PASSING
+from jess.commands.zones import NoTimeZoneError, current_zone
 from jess.db.connection_models import Connection
 from jess.db.models import Change, ChangeSet
 from shared.sign_in_contract import Permission
@@ -63,7 +63,7 @@ async def read_around(session: AsyncSession) -> Around:
 async def read_situation(session: AsyncSession, now: datetime) -> Situation:
     around = await read_around(session)
     try:
-        zone = await home_zone(session)
+        zone = await current_zone(session)
     except NoTimeZoneError:
         # Without a day of yours there is nothing to say of one
         return Situation({}, {}, around.home)

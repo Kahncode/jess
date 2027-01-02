@@ -18,10 +18,10 @@ from jess.commands.scheduling.inheritance import Placed
 from jess.commands.scheduling.opening import list_opening_hours
 from jess.commands.scheduling.parts import NamedPerson
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
 from jess.commands.travel.physical import physical_place
 from jess.commands.travel.stops import PlaceOf
+from jess.commands.zones import current_zone
 from jess.solver.types import Gap, LongestTask, Rule, Span, Task, Week
 
 _DAY, _HALF_WEEK = timedelta(days=1), timedelta(days=3)
@@ -58,7 +58,7 @@ async def gather_around(session: AsyncSession, client: SecretsClient, meeting: M
 
     The weeks are whole, so that a weekly limit counts all of its week.
     """
-    zone, meeting_id = await home_zone(session), uuid7()
+    zone, meeting_id = await current_zone(session), uuid7()
     first = await in_formats(session, meeting.first - _HALF_WEEK)
     horizon = Horizon(first, (meeting.last - first) // WEEK + 1, zone)
     every = await read_blocks(session, (), horizon.starts_at, now.astimezone(zone).date())

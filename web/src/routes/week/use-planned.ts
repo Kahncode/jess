@@ -4,10 +4,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef } from "react";
 
+import { rulesQuery } from "@/routes/rules/data";
 import { settingsQuery } from "@/shell/queries";
 import { useSay } from "@/shell/undo-context";
 import type { Entry } from "./arrange";
 import { addDays, daysQuery, type PlanDay, tripsQuery } from "./data";
+import { longDays } from "./plan/over";
 import { usePlan } from "./plan/use-plan";
 import type { WeekSearch } from "./search";
 import type { ShownWeek } from "./use-week";
@@ -60,6 +62,10 @@ function useReplans(search: WeekSearch, phone: boolean, open: (id: string) => vo
       asked.current = true;
       planning.replan();
     },
+    keepToLimit: (day: string) => {
+      asked.current = true;
+      planning.keepToLimit(day);
+    },
   };
 }
 
@@ -72,6 +78,11 @@ export function usePlanned(
   const { data: days = NO_DAYS } = useQuery(daysQuery(first));
   const { data: settings } = useQuery(settingsQuery);
   const planning = useReplans(search, phone, open);
+  const { data: rules } = useQuery(rulesQuery);
+  const over = useMemo(
+    () => longDays(planning.view?.over_limit ?? [], rules ?? []),
+    [planning.view, rules],
+  );
   const travel = useMemo(
     () =>
       (trips ?? []).flatMap((trip): Entry[] =>
@@ -84,6 +95,8 @@ export function usePlanned(
     planning,
     travel,
     days,
+    /** The days planned over your limit, and why. */
+    over,
     /** A replan plans this week. */
     planned: weekOfToday <= first && first < until,
   };

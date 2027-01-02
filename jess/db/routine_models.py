@@ -34,11 +34,12 @@ from sqlalchemy.orm import Mapped, mapped_column
 from jess.db.base import Base, created_at_column, user_id_column
 
 NAME_LENGTH, WORDS_LENGTH = 100, 4000
-FOLLOWS = "('first_window', 'work_end', 'work_week_end')"
+MIN_LENGTH, MAX_LENGTH = 15, 480
+FOLLOWS = "('first_window', 'work_end', 'work_week_end', 'quarter_end')"
 NEW_PAGES = "('each_time', 'each_week')"
 EVENTS = "('new_mail', 'file_added', 'meeting_ended', 'condition')"
 ROUTINE_CHECKS = {
-    "shipped": "shipped IN ('brief', 'wrap', 'send_list', 'weekly_review')",
+    "shipped": "shipped IN ('brief', 'wrap', 'send_list', 'weekly_review', 'goals_review')",
     "name": f"name = btrim(name) AND length(name) BETWEEN 1 AND {NAME_LENGTH}",
     "follows": f"follows IN {FOLLOWS}",
     # It follows your hours, or runs at a time you set, or starts on an event
@@ -46,6 +47,10 @@ ROUTINE_CHECKS = {
     "event": f"event IN {EVENTS} AND (event IS NOT NULL OR num_nonnulls(event_who, event_project_id) = 0)"
     " AND (event_calendar_id IS NULL OR event IS NOT DISTINCT FROM 'meeting_ended')"
     " AND (event = 'condition') = (event_condition IS NOT NULL)",
+    "rhythm": "NOT (monthly AND quarterly) AND (at IS NOT NULL OR NOT quarterly)",
+    # Kept for a review in your calendar
+    "length": f"length_min BETWEEN {MIN_LENGTH} AND {MAX_LENGTH}"
+    " AND (length_min IS NOT NULL) = (shipped IS NOT NULL AND shipped IN ('weekly_review', 'goals_review'))",
     "days": "cardinality(days) BETWEEN 1 AND 7 AND days <@ ARRAY[0, 1, 2, 3, 4, 5, 6]::smallint[]",
 }
 PART_CHECKS = {
@@ -83,6 +88,10 @@ class MadeRoutine(Base):
     days: Mapped[list[int] | None] = mapped_column(ARRAY(SmallInteger))
     # Only the first of its days in each month
     monthly: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # Only the first of them in the last week of each quarter
+    quarterly: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # How long the Jess calendar keeps for a review
+    length_min: Mapped[int | None] = mapped_column(Integer)
     # What starts it; None: a time does
     event: Mapped[str | None] = mapped_column(Text)
     # Only from, or with, someone: a name, a company, an address, or what the title says

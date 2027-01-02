@@ -1,6 +1,6 @@
 """What a replan tells you (features §7): what moved, what is new, what you had changed in Google and what didn't fit."""
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import exists, select
@@ -12,6 +12,7 @@ from jess.commands.planning.following import COMMAND as FOLLOW
 from jess.commands.planning.gathering import Gathered
 from jess.commands.planning.result import (
     ChangedInGoogle,
+    DayOverLimit,
     DidNotFit,
     OfferedException,
     PinnedOnSomething,
@@ -20,6 +21,7 @@ from jess.commands.planning.result import (
     RelaxedRule,
     RemovedBlock,
     WayOutKind,
+    WentOver,
     When,
 )
 from jess.commands.planning.writing import Changes, times
@@ -29,7 +31,7 @@ from jess.db.models import ChangeSet
 from jess.db.planning_models import PlanRun
 from jess.providers.writing import EventContent
 from jess.solver import Plan
-from jess.solver.types import Block, NotPlaced, WhyNot
+from jess.solver.types import Block, NotPlaced, OverLimit, WhyNot
 
 
 def result_of(
@@ -66,6 +68,7 @@ def result_of(
             # A day over what you usually get done breaks no rule of yours
             if each.ends_at > now and each.rule_id in origins
         ),
+        over_limit=tuple(day_over_limit(gathered, each) for each in plan.over_limit),
         collisions=tuple(
             PinnedOnSomething(
                 item_id=each.task_id, title=titles[each.task_id], starts_at=each.starts_at, ends_at=each.ends_at
@@ -79,6 +82,20 @@ def result_of(
 
 def _when(starts_at: datetime | None, ends_at: datetime | None) -> When:
     return When.model_validate(dict(times(starts_at, ends_at)))
+
+
+def day_over_limit(gathered: Gathered, over: OverLimit) -> DayOverLimit:
+    tasks = sorted((gathered.wanted[each] for each in over.task_ids), key=lambda each: (each.due or date.max, each.id))
+    left = {each.id: each.minutes for each in gathered.week.tasks}
+    return DayOverLimit(
+        day=over.starts_at.astimezone(gathered.horizon.zone).date(),
+        rule_id=gathered.origins[over.rule_id],
+        minutes=over.minutes,
+        tasks=over.tasks,
+        because=tuple(
+            WentOver(item_id=each.id, title=each.title, due=each.due, minutes=left.get(each.id)) for each in tasks
+        ),
+    )
 
 
 def _did_not_fit(gathered: Gathered, out: NotPlaced) -> DidNotFit:

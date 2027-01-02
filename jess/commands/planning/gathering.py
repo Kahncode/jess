@@ -25,9 +25,9 @@ from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.planning.trips import Places, read_places
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.parts import Unmet
-from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
 from jess.commands.settings import read_settings
+from jess.commands.zones import current_zone
 from jess.db.models import ChangeSet
 from jess.db.planning_models import PlanRun
 from jess.solver.types import Busy, Exempt, Span, Task, TaskBlock, Week
@@ -50,7 +50,7 @@ class Horizon:
     @classmethod
     async def read(cls, session: AsyncSession, now: datetime) -> Horizon:
         """Raises `NoTimeZoneError` without a time zone."""
-        zone = await home_zone(session)
+        zone = await current_zone(session)
         # `in_formats` finds the week whose middle is three days after the day it is given
         first = await in_formats(session, now.astimezone(zone).date() - timedelta(days=3))
         weeks = (await read_settings(session)).planning_weeks
@@ -117,12 +117,15 @@ class Gathered:
     off: Mapping[UUID, tuple[spans.Span, ...]] = field(default_factory=dict)
 
 
-async def gather(
+async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     session: AsyncSession,
     now: datetime,
     held: Collection[str] = (),
     focus: Focus | None = None,
     week_asked: date | None = None,
+    keep_day: date | None = None,
+    *,
+    own_words: bool = True,
 ) -> Gathered:
     """
     `held`: the events that can't be written, so their blocks stay.
@@ -130,6 +133,10 @@ async def gather(
     Raises `UnansweredError` when a rule in your own words wasn't asked about this week yet (`own_answers.answered`).
 
     `week_asked`: plan from that week on, by its first day. What is planned before it stays, and nothing is added there.
+
+    `keep_day`: this day is to be kept to your limit, whatever is urgent.
+
+    `own_words`: with your rules in your own words. Without, none has to be asked, and nothing may be placed.
     """
     horizon = await Horizon.read(session, now)
     first = horizon.first if week_asked is None else max(horizon.first, await in_formats(session, week_asked))
@@ -150,7 +157,9 @@ async def gather(
     until = _look_until(every, horizon, now)
     ids = {*minutes, *(each.task_id for each in fixed)}
     events = await taken_time(session, horizon.starts_at, until)
-    hours = await read_hours(session, {*ids, *further}, horizon.days, until, now, horizon.zone, events)
+    every_id = {*ids, *further}
+    kept = {"keep_day": keep_day, "own_words": own_words}
+    hours = await read_hours(session, every_id, horizon.days, until, now, horizon.zone, events, **kept)
     busy = for_every_space(events)
     taken = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in busy)
     within = spans.Span(from_at, max(from_at, until)) if from_at > now else None

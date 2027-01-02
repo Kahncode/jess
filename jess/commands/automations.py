@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.conditions.words import WaitsFor, waiting, zone
+from jess.commands.conditions.words import WaitsFor, waiting
 from jess.commands.costs.views import routine_costs
 from jess.commands.items.common import Preset, Status
 from jess.commands.library.used_by import Used, used_by_routines
@@ -36,6 +36,7 @@ from jess.commands.runs.registry import RunResult, every_routine
 from jess.commands.runs.routines import label
 from jess.commands.secrets.accounts import account_label
 from jess.commands.series import clock
+from jess.commands.zones import zone_or_utc
 from jess.db.connection_models import Connection
 from jess.db.models import Item, Space
 from jess.db.reminder_models import Condition, Reminder
@@ -286,7 +287,7 @@ async def _followed(session: AsyncSession, today_ends: datetime) -> list[Automat
 async def list_automations(session: AsyncSession) -> list[AutomationView]:
     """Every automation, in its group, the groups in order, then by next time."""
     now = clock.now()
-    local = now.astimezone(await zone(session))
+    local = now.astimezone(await zone_or_utc(session))
     today_ends = datetime.combine(local.date() + timedelta(days=1), datetime.min.time(), local.tzinfo)
     views = [
         *await _routines(session, now, today_ends),

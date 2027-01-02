@@ -41,6 +41,8 @@ class ReminderBeside(_Beside):
     # The project it is in; None: on its own
     project: str | None
     estimate_min: int | None
+    # How long a plan makes it
+    planned_min: int | None
     set_at: datetime
     # The time it was for
     due_at: datetime

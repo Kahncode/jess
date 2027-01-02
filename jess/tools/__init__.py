@@ -11,7 +11,9 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
   canceled so. `event_guests`: their guests, invited and removed.
 - `mail`: your emails found, written as drafts, and a message handed over.
 - `routines`: your routines, asked to change by a card, and what comes out of their parts.
+- `goals_reviews`: the goals review, in the same way.
 - `reviews`: the weekly review, opened and settled in a chat.
+- `goals`: how your goals go, what measures them and what serves them, in a chat.
 - `free_times`: three free times for a meeting, to offer someone.
 - `questions`: asks you something, and waits for the answer.
 - `code`: Python, a shell, git and a download, run in the sandbox (`sandboxed`), and what they may reach (`ways_out`).
@@ -29,6 +31,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `sources`: the files you added, searched and read.
 - `drive`: files in Drive, found and read there. `drive_changes`: created, changed, moved, shared and deleted, as effects.
 - `web`: a question for a researcher, and that one's two tools, to search and open a page.
+- `trips`: your trips, read, and asked to change by a card.
 - `task_work`: puts Jess to work on a task, from a chat.
 - `writing`: the two tools of the interview about how you write.
 """
@@ -48,6 +51,8 @@ from jess.tools import (
     files,
     for_agents,
     free_times,
+    goals,
+    goals_reviews,
     grants,
     handing_over,
     holidays,
@@ -79,6 +84,7 @@ from jess.tools import (
     task_work,
     theme,
     time_off,
+    trips,
     watching,
     ways_out,
     web,
@@ -100,6 +106,8 @@ __all__ = [
     "files",
     "for_agents",
     "free_times",
+    "goals",
+    "goals_reviews",
     "grants",
     "handing_over",
     "holidays",
@@ -131,6 +139,7 @@ __all__ = [
     "task_work",
     "theme",
     "time_off",
+    "trips",
     "watching",
     "ways_out",
     "web",

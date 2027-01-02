@@ -42,8 +42,8 @@ from jess.commands.scheduling.rules import RuleView
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.scheduling.spans import MIDNIGHT, LocalRange, Span, local_ranges, meeting, merged, spans_of
 from jess.commands.scheduling.windows import WindowNotFoundError, WindowView, list_windows
-from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
+from jess.commands.zones import current_zone
 from jess.providers.events import Period
 
 
@@ -227,7 +227,7 @@ async def when_it_can_happen(
 
 async def read_book(session: AsyncSession, period: Period, rules: HoursRules, openings: list[KnownOpening]) -> Book:
     within = Span(period.starts_at, period.ends_at)
-    return Book(await home_zone(session), await list_windows(session), rules, openings, within)
+    return Book(await current_zone(session), await list_windows(session), rules, openings, within)
 
 
 async def if_it_said(session: AsyncSession, item_id: UUID, hours: ItemHours, period: Period) -> CanHappen:

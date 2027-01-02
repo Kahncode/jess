@@ -62,9 +62,10 @@ it("counts the length of the tasks under it, done of the whole", () => {
     open: 1,
     estimate_done_min: done,
     estimate_total_min: total,
+    share_done: 0.5,
     done_last_7_days: 0,
     done_last_30_days: 0,
-    added_last_7_days: 0,
+    grew_min: 0,
   });
   const takes = (more: Parameters<typeof item>[1]) => takesOf(item("a", more));
   expect(takes({ estimate_min: 90 })).toBe("1 h 30");

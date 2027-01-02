@@ -13,10 +13,10 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.commands.series import clock
 from jess.commands.time_off.holidays import SHARED, read_holidays
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
 from jess.db.time_off_models import HolidayCalendar, HolidayLeftOut, HolidayWorked

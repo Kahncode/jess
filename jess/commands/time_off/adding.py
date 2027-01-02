@@ -151,7 +151,7 @@ def time_off(asked: Asked, space_id: UUID, place: _Place, *, out_of_office: bool
         space_id=space_id,
         calendar=found.calendar,
         calendar_name=found.calendar_name,
-        zone=found.zone.key,
+        zone=found.zone_at(starts(asked.first, found.zone)),
         name=asked.title,
         space=place.space,
         out_of_office=out_of_office,

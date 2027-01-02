@@ -11,15 +11,14 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.first import try_first
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.models.key import NEEDS_KEY
 from jess.commands.research.choosing import NAME, claim, let_go_of_cut, to_look_up
 from jess.commands.routines.kinds import PartRow
-from jess.commands.runs.cards import home_zone
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, Source, register_kept
 from jess.commands.runs.routines import is_on
 from jess.commands.series import clock
+from jess.commands.zones import zone_or_utc
 
 LABEL = "the research before your tasks"
 _AT = time(1)
@@ -59,7 +58,7 @@ async def _script(session: AsyncSession) -> Outcome:
 
 
 async def the_routine(session: AsyncSession) -> Routine:
-    zone = await home_zone(session)
+    zone = await zone_or_utc(session)
     return Routine(
         name=NAME,
         label=LABEL,

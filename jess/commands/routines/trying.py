@@ -16,7 +16,6 @@ from jess.commands.brain.marks import places
 from jess.commands.brain.page import Page
 from jess.commands.brain.pages import read_content
 from jess.commands.brain.recorded import settle
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.views import database_now
 from jess.commands.models.roles import Role
 from jess.commands.routines.part_run import PartSaid, outcome_of
@@ -27,6 +26,7 @@ from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome
+from jess.commands.zones import zone_or_utc
 from jess.db.time_models import Run
 from jess.settings import get_settings
 

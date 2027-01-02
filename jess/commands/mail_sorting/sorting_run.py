@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.assistant import assistant_name
 from jess.commands.agreement.texts import how_to_work
 from jess.commands.brain.core import core_facts
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.decisions.raising import RaiseDecision
@@ -42,6 +41,7 @@ from jess.commands.runs.agents import agent_job
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 from jess.db.connection_models import Connection
 from jess.db.mail_models import EmailRow, Mailbox
 from jess.db.user import require_user

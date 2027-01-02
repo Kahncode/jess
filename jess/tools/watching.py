@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.watch_state import WatchState
-from jess.commands.layer import CommandError
+from jess.commands.goals.measuring import NotAReadError
 from jess.commands.mcp.apis.asking import check_arguments
 from jess.commands.watching.commands import HOURLY, RAREST, SOONEST, AddWatch, Says
 from jess.commands.watching.reading import Target
@@ -65,13 +65,6 @@ class Watching(BaseModel):
 declare(Watching, Whose.WEB, "address")
 
 
-class NotAReadError(CommandError):
-    code = "not_a_read"
-
-    def __init__(self) -> None:
-        super().__init__("Only a tool of a connected service that reads, and that you have here, can be looked at")
-
-
 @tool(
     "tell_me_when",
     "Watch a page of the web, or what a tool of a connected service reads, and tell the user once something happens there."
@@ -83,7 +76,7 @@ class NotAReadError(CommandError):
     commands=(AddWatch,),
 )
 async def tell_me_when(call: Call, wanted: Wanted) -> Result:
-    target = await _target(call, wanted)
+    target = await target_of(call, wanted.address, wanted.tool, wanted.arguments)
     async with call.transaction() as session:
         space_id, tainted = await _about(session, call, wanted)
     written = await write_watch(call.held, Asked(wanted.says, target, space_id))
@@ -124,18 +117,18 @@ async def _about(session: AsyncSession, call: Call, wanted: Wanted) -> tuple[UUI
     return space_id, (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
 
 
-async def _target(call: Call, wanted: Wanted) -> Target:
+async def target_of(call: Call, address: str | None, name: str | None, arguments: dict[str, Any]) -> Target:
     """An address the user gave, or one that was read for this chat: never one that someone else's words made up."""
     from jess.agents.researcher import may_open  # noqa: PLC0415 - the loop of agents runs these tools
 
-    if wanted.address is not None:
-        asked = set(spellings(wanted.address.strip()))
+    if address is not None:
+        asked = set(spellings(address.strip()))
         async with call.transaction() as session:
             if not await may_open(session, call.held, asked):
                 raise NotGivenError
-        return Target(page=checked(wanted.address.strip()).address)
-    found = next((each.usable for each in await service_tools(call.held) if each.name == wanted.tool), None)
+        return Target(page=checked(address.strip()).address)
+    found = next((each.usable for each in await service_tools(call.held) if each.name == name), None)
     if found is None or found.pin.acts:
         raise NotAReadError
-    check_arguments(found.pin, wanted.arguments)
-    return Target(tool_id=found.tool_id, arguments=wanted.arguments)
+    check_arguments(found.pin, arguments)
+    return Target(tool_id=found.tool_id, arguments=arguments)

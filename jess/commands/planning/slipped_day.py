@@ -14,7 +14,7 @@ from jess.commands.items.common import OPEN_STATUSES, Status
 from jess.commands.planning.passed import Passed, events_over, find_slipped, put_off
 from jess.commands.planning.result import Refusal, When, WhyRefused
 from jess.commands.planning.settled import IN_THE_WAY, TASK
-from jess.commands.series.engine import NoTimeZoneError
+from jess.commands.zones import NoTimeZoneError
 from jess.db.calendar_models import CalendarSync
 from jess.db.calendar_reads import unread
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead

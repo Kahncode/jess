@@ -63,7 +63,7 @@ class Series(Base):
     starts_on: Mapped[date] = mapped_column(Date)
     # The local times it comes at on each of its days, in order, one at most for an interval; none: sometime that day
     times: Mapped[list[time]] = mapped_column(ARRAY(Time))
-    # Follows me: the user's current zone (the home zone until trips, M17); fixed: `time_zone`
+    # Follows me: the user's current zone, a trip's while it lasts; fixed: `time_zone`
     zone_mode: Mapped[str] = mapped_column(Text)
     time_zone: Mapped[str | None] = mapped_column(Text)
     # On a schedule: what a missed one does

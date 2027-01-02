@@ -16,7 +16,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.conditions.words import at_moment, zone
+from jess.commands.conditions.words import at_moment
 from jess.commands.decisions.beside import Beside, ReminderBeside
 from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
@@ -25,6 +25,7 @@ from jess.commands.items.common import ItemView, Status, get_item, view
 from jess.commands.items.lifecycle import Complete
 from jess.commands.items.projects import project_of
 from jess.commands.layer import Command, Done
+from jess.commands.pace.reading import planned_length
 from jess.commands.reminders.closing import close_occurrence
 from jess.commands.reminders.commands import KIND
 from jess.commands.reminders.examples import example_at
@@ -33,6 +34,7 @@ from jess.commands.reminders.views import MORNING, ReminderView, reminder_view
 from jess.commands.series import clock
 from jess.commands.series.engine import OccurrenceStatus, finish
 from jess.commands.series.rules import comes_at
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Item
 from jess.db.notification_models import NotificationKind
 from jess.db.reminder_models import Reminder
@@ -95,7 +97,7 @@ class SnoozeReminder(Command[ReminderView]):
         if self.until == IN_AN_HOUR:
             at = now.replace(second=0, microsecond=0) + timedelta(hours=1)
         else:
-            home = await zone(session)
+            home = await zone_or_utc(session)
             at = comes_at(now.astimezone(home).date() + timedelta(days=1), MORNING, home)
         await session.execute(update(Reminder).where(Reminder.id == reminder.id).values(snoozed_until=at))
         snoozed = await reminder_view(session, reminder.id)
@@ -135,6 +137,7 @@ class ReminderCard(DecisionKind):
             item_id=item.id,
             project=await project_of(session, item.parent_id),
             estimate_min=item.estimate_min,
+            planned_min=await planned_length(session, item),
             set_at=reminder.created_at,
             due_at=card.decide_by,
             late_until=reminder.late_until,

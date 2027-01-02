@@ -28,7 +28,6 @@ from jess.commands.series.engine import (
     ZoneMode,
     active_series,
     add_occurrence,
-    home_zone,
     interval_slot,
     open_after,
     top_up,
@@ -37,6 +36,7 @@ from jess.commands.series.engine import (
 from jess.commands.series.rules import Unit, after_done, check_rule
 from jess.commands.series.views import Coming, Repeating, repeating
 from jess.commands.settings import TimeZone
+from jess.commands.zones import current_zone
 from jess.db.models import Item
 from jess.db.series_models import Occurrence, Series
 from jess.db.user import require_user
@@ -79,7 +79,7 @@ class _Zone(BaseModel):
         return self
 
     async def zone(self, session: AsyncSession) -> ZoneInfo:
-        return ZoneInfo(self.time_zone) if self.time_zone else await home_zone(session)
+        return ZoneInfo(self.time_zone) if self.time_zone else await current_zone(session)
 
 
 class OnSchedule(_Zone):

@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.scheduling import spans
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.series.engine import home_zone
 from jess.commands.travel.between import Around, Between, Key, Way, betweens_of
 from jess.commands.travel.choosing import kilometers
 from jess.commands.travel.rows import TripRow, read_rows
@@ -26,6 +25,7 @@ from jess.commands.travel.stops import PlaceOf, Stop, places_of, read_stops
 from jess.commands.travel.times import PASSING, Trip, Unknown
 from jess.commands.travel.working_out import SAME_KM, Ways, work_out
 from jess.commands.travel.writing import KNOWN, ways_of
+from jess.commands.zones import current_zone
 from jess.providers.places import Position
 from jess.providers.routes import Moment
 from jess.solver.types import Busy, Near, Task, Week
@@ -68,7 +68,7 @@ async def read_places(session: AsyncSession, week: Week, movable: Mapping[UUID, 
 async def with_travel(session: AsyncSession, client: SecretsClient, week: Week, places: Places) -> Week:
     ways = ways_of(session, client, KNOWN, places.around.home, week.now)
     trips = await _trips(session, ways, week, places)
-    noon = (week.now.astimezone(await home_zone(session)) + timedelta(days=1)).replace(
+    noon = (week.now.astimezone(await current_zone(session)) + timedelta(days=1)).replace(
         hour=12, minute=0, second=0, microsecond=0
     )
     located = await _located(ways, places.tasks)
@@ -82,7 +82,7 @@ async def _trips(session: AsyncSession, ways: Ways, week: Week, places: Places) 
     """Taken time, but for what a pinned block or an appointment takes itself."""
     taken = [spans.Span(each.starts_at, each.ends_at) for each in (*week.pinned, *places.stops)]
     found = []
-    for between in betweens_of(places.stops, await home_zone(session)):
+    for between in betweens_of(places.stops, await current_zone(session)):
         if between.is_over(week.now):
             continue
         for starts_at, ends_at in await _times(ways, between, places):

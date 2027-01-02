@@ -21,9 +21,9 @@ from jess.commands.decisions.effects import close
 from jess.commands.decisions.views import DecisionState, database_now
 from jess.commands.items.common import Preset, subtree
 from jess.commands.layer import Command, Done, NotFoundError
-from jess.commands.runs.cards import home_zone
 from jess.commands.runs.registry import RoutineName, label_of, routine_named
 from jess.commands.spaces import SpaceNotFoundError
+from jess.commands.zones import zone_or_utc
 from jess.db.agent_models import AgentKeyRow
 from jess.db.model_models import Allowance, CostEntry
 from jess.db.models import Decision, Item, Space
@@ -124,7 +124,7 @@ def level_of(used: Decimal, amount: Decimal) -> Level:
 
 async def month_start(session: AsyncSession, at: datetime | None = None) -> datetime:
     """When the month of that moment, or this one, started at home."""
-    local = (at or await database_now(session)).astimezone(await home_zone(session))
+    local = (at or await database_now(session)).astimezone(await zone_or_utc(session))
     return local.replace(day=1, hour=0, minute=0, second=0, microsecond=0, fold=0)
 
 

@@ -1,5 +1,5 @@
 """
-Which week a review plans, by its first day in your formats.
+Which week a weekly review plans, by its first day in your formats.
 
 One that comes when your work week ends plans the week after it. One you set a time for, or open yourself, plans the
 nearest week still ahead: on a Saturday the next one, on a Monday the one that begins. It is settled as the review
@@ -10,9 +10,9 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.routines.schedule import Follows, FollowsHours, Schedule
+from jess.commands.zones import zone_or_utc
 
 _DAY = timedelta(days=1)
 

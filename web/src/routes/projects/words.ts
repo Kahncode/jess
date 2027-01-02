@@ -46,15 +46,27 @@ export function length(minutes: number): string {
   return rest ? `${String(hours)} h ${String(rest).padStart(2, "0")}` : `${String(hours)} h`;
 }
 
+/** How long Jess plans for it, and what you said when that differs: "45 min. You said 30 min". */
+export function takesWords(item: {
+  estimate_min: number | null;
+  planned_min?: number | null | undefined;
+}): string | null {
+  const { estimate_min: said, planned_min: planned } = item;
+  if (!said) return null;
+  return planned && planned !== said
+    ? `${length(planned)}. You said ${length(said)}`
+    : length(said);
+}
+
 /** A date with no time, YYYY-MM-DD, as the formatter writes a day. */
 export function dueDay(format: Formatter, due: string, now: Date = new Date()): string {
   return format.day(`${due}T12:00:00`, now);
 }
 
 export interface ProgressWords {
-  /** Done of total, for a finite project; null for an ongoing one. */
-  part: { done: number; total: number } | null;
-  /** "3 of 9", or "2 done in 30 days". */
+  /** Done of total, for a finite project, and the share of the work done by the time it takes; null for an ongoing one. */
+  part: { done: number; total: number; share: number } | null;
+  /** "3 of 9", or "2 done in 30 days, ongoing". */
   count: string;
   /** "14 h left", if its estimates say. */
   left: string | null;
@@ -66,12 +78,12 @@ export function progressOf(item: Pick<Item, "progress" | "done_kind">): Progress
   if (item.done_kind === "ongoing")
     return {
       part: null,
-      count: `${String(progress.done_last_30_days)} done in 30 days`,
+      count: `${String(progress.done_last_30_days)} done in 30 days, ongoing`,
       left: null,
     };
   const minutes = progress.estimate_total_min - progress.estimate_done_min;
   return {
-    part: { done: progress.done, total: progress.total },
+    part: { done: progress.done, total: progress.total, share: progress.share_done },
     count: `${String(progress.done)} of ${String(progress.total)}`,
     left: minutes > 0 ? `${length(minutes)} left` : null,
   };
@@ -105,19 +117,29 @@ export function nextWords(format: Formatter, next: NextStep): { text: string; wh
 
 const plural = (count: number, one: string) => `${String(count)} ${count === 1 ? one : `${one}s`}`;
 
-/** On a project's page: "3 of 9 tasks done, 14 h left", and the backlog growing. */
-export function progressLine(item: Pick<Item, "progress" | "done_kind">): {
-  text: string;
-  note: string | null;
-} | null {
+const DAY_MS = 24 * 60 * 60 * 1000;
+// A younger project is compared with the end of its first week, which is for setting it up
+const YOUNG_DAYS = 35;
+
+/** On a project's page: "3 of 9 tasks done, 14 h left", and the backlog growing; what was done lately of an ongoing one. */
+export function progressLine(
+  item: Pick<Item, "progress" | "done_kind" | "created_at">,
+  now: Date = new Date(),
+): { text: string; note: string | null } | null {
   const words = progressOf(item);
   const progress = item.progress;
   if (!words || !progress) return null;
-  const text = words.part
-    ? `${words.count} ${words.part.total === 1 ? "task" : "tasks"} done${words.left ? `, ${words.left}` : ""}`
-    : words.count;
-  const added = progress.added_last_7_days;
-  return { text, note: added ? `${plural(added, "task")} added this week.` : null };
+  if (!words.part) {
+    const { done_last_7_days: week, done_last_30_days: month } = progress;
+    const tasks = plural(month, "task");
+    return { text: `${tasks} done in the last 30 days, ${String(week)} in the last 7`, note: null };
+  }
+  const unit = words.part.total === 1 ? "task" : "tasks";
+  const text = `${words.count} ${unit} done${words.left ? `, ${words.left}` : ""}`;
+  const young = now.getTime() - Date.parse(item.created_at) < YOUNG_DAYS * DAY_MS;
+  const since = young ? "after its first week" : "four weeks ago";
+  const grew = progress.grew_min;
+  return { text, note: grew ? `${length(grew)} more to do than ${since}.` : null };
 }
 
 export { plural };

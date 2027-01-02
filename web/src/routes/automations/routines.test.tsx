@@ -142,7 +142,7 @@ it("adds a routine with a part and a time, runs it once and opens it, off until 
   });
   expect(fake.writes[0]?.[1]).toMatchObject({
     name: "Look at money",
-    schedule: { kind: "at_time", at: "10:00", days: [5], monthly: true },
+    schedule: { kind: "at_time", at: "10:00", days: [5], monthly: true, quarterly: false },
     parts: [{ is_on: true, part: { name: "Spending", words: "Go through my list" } }],
   });
 });
@@ -229,6 +229,7 @@ it("gives a routine a time of its own, and sets what you never get to on the rev
       at: "09:30",
       days: [4],
       monthly: false,
+      quarterly: false,
     });
   });
 

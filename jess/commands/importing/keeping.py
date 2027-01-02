@@ -28,8 +28,9 @@ from jess.commands.items.structure import ChangeParent
 from jess.commands.items.waiting import SetAside
 from jess.commands.series import clock
 from jess.commands.series.commands import OnSchedule, SetRepeat
-from jess.commands.series.engine import Kind, active_series, home_zone
+from jess.commands.series.engine import Kind, active_series
 from jess.commands.wording import key_of
+from jess.commands.zones import current_zone
 from jess.db.models import Item, Series, Space
 
 
@@ -75,7 +76,7 @@ class Keeping:
         return self._projects[key]
 
     async def _repeat(self, item_id: UUID, rule: str, on: date | None) -> None:
-        today = clock.now().astimezone(await home_zone(self.session)).date()
+        today = clock.now().astimezone(await current_zone(self.session)).date()
         await SetRepeat(item_id=item_id, repeat=OnSchedule(rule=rule, starts_on=on or today)).apply(self.session)
 
     async def _steps(self, item_id: UUID, steps: Sequence[str], piece_id: UUID) -> list[UUID]:

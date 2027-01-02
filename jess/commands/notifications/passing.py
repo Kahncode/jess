@@ -14,13 +14,13 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.notifications.gate import Candidate, Moment, Verdict, counts, judge
 from jess.commands.notifications.moments import read_moment
 from jess.commands.notifications.out import send_out
 from jess.commands.notifications.settling import settle_together
 from jess.commands.notifications.words import why
 from jess.commands.series import clock
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Decision
 from jess.db.notification_models import NotificationKind, NotificationReason, NotificationRow, NotificationState
 from jess.db.user import require_user

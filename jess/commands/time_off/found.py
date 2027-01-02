@@ -13,7 +13,7 @@ from uuid import UUID, uuid7
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import times_of, zone_or_utc
+from jess.commands.calendars.days import times_of
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
@@ -24,6 +24,7 @@ from jess.commands.own_events.saying import day_name, named, plain
 from jess.commands.spaces import CreateSpace
 from jess.commands.time_off.candidates import may_be_time_off
 from jess.commands.time_off.rows import When, off_in, tie
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.models import Decision, Space
 from jess.db.time_off_models import TimeOffLook

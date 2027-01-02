@@ -6,7 +6,7 @@ it, is read by code. Its guests change by `jess.tools.event_guests`. A sub-run h
 """
 
 from collections.abc import Sequence
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Self
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -166,7 +166,7 @@ async def create(call: Call, new: NewEvent) -> Result:
         guests = await others(session, new.guests)
     starts, ends = new.whole()
     texts: dict[str, Any] = {"calendar_name": found.calendar_name, "description": new.description, "place": new.place}
-    given: dict[str, Any] = shared(found, new.title) | texts | {"starts": starts, "ends": ends}
+    given: dict[str, Any] = shared(found, new.title, starts.at) | texts | {"starts": starts, "ends": ends}
     return await run_effect(call, CreateEventWithGuests(**given, guests=guests) if new.guests else CreateEvent(**given))
 
 
@@ -182,7 +182,7 @@ async def create(call: Call, new: NewEvent) -> Result:
 async def move(call: Call, to: EventMoved) -> Result:
     found = await found_event(call, to.event_id)
     starts, ends = await _times(call, found, to, to.part)
-    return await run_effect(call, MoveEvent(**existing(found, to.part), starts=starts, ends=ends))
+    return await run_effect(call, MoveEvent(**existing(found, to.part, starts.at), starts=starts, ends=ends))
 
 
 @tool(
@@ -199,7 +199,9 @@ async def change(call: Call, to: EventChanged) -> Result:
     found = await found_event(call, to.event_id)
     starts, ends = await _times(call, found, to, to.part) if to.given else (None, None)
     texts: dict[str, Any] = {"new_title": to.title, "new_description": to.description, "new_place": to.place}
-    return await run_effect(call, ChangeEvent(**existing(found, to.part), **texts, starts=starts, ends=ends))
+    return await run_effect(
+        call, ChangeEvent(**existing(found, to.part, starts.at if starts else None), **texts, starts=starts, ends=ends)
+    )
 
 
 @tool(
@@ -230,20 +232,23 @@ async def found_event(call: Call, event_id: UUID) -> Found:
         return await find_event(session, event_id)
 
 
-def shared(found: Found, name: str) -> dict[str, Any]:
+def shared(found: Found, name: str, at: datetime | None) -> dict[str, Any]:
     return {
         "connection": found.connection,
         "space_id": found.space_id,
         "calendar": found.calendar,
-        "zone": found.zone.key,
+        "zone": found.zone_at(at),
         "name": name,
     }
 
 
-def existing(found: Found, part: Part | None) -> dict[str, Any]:
+def existing(found: Found, part: Part | None, to: datetime | None = None) -> dict[str, Any]:
+    """`to`: when it is to start, if that changes."""
+    was = found.yours.starts_at
     part = part if found.yours.series_id else None
     event = {"event_id": found.id_of(part), "part": part, "named_by_you": found.named_by_you}
-    return shared(found, found.yours.title) | event
+    event["zone_before"] = found.zone_at(was)
+    return shared(found, found.yours.title, to or was) | event
 
 
 async def _times(call: Call, found: Found, to: Times, part: Part | None) -> tuple[EventTime, EventTime]:

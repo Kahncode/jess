@@ -36,6 +36,9 @@ BOOKKEEPING_TABLES = frozenset(
         # What a model said of events that may be time off
         "time_off_looks",
         "look_backs",
+        # What reads a measure by itself, and the goals one was thought of for: the engine's, beside the measures
+        "measure_looks",
+        "measure_proposals",
         "script_repairs",
         "users",
         "change_sets",
@@ -139,6 +142,8 @@ BOOKKEEPING_TABLES = frozenset(
         "sorted_emails",
         "mail_drafts",
         "meeting_notes",
+        # Which travel events were read for trips
+        "trip_looks",
         "notes_searches",
         "found_notes",
         "notes_waits",

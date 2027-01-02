@@ -11,7 +11,7 @@ from typing import Any
 from ortools.sat.python import cp_model
 
 from jess.solver.grid import Range, Ranges, meeting, without
-from jess.solver.importance import LATE_LEVEL, LEVELS
+from jess.solver.importance import DUE_OVERTIME_LEVEL, LATE_LEVEL, LEVELS, OVERTIME_LEVEL
 from jess.solver.limits import LimitSpan, TaskGap, TaskLength
 from jess.solver.problem import Part, Problem, Unit
 from jess.solver.rules import ALLOWED_COST
@@ -36,6 +36,8 @@ class WeekModel:
         self._joining: dict[int, Expression] = {}
         self._broken: Expression = 0
         self._most_broken = 0
+        # Over the limits for urgent work only, by its level: with the most it can be
+        self._overtime: dict[int, tuple[Expression, int]] = {}
         self._place_parts()
         self._order_parts()
         self._keep_rules_on_each()
@@ -121,23 +123,39 @@ class WeekModel:
         return self._touching[span, part.index]
 
     def _keep_limit(self, limit: LimitSpan) -> None:
-        used: list[Expression] = []
+        taken: dict[int, Expression] = {}
+        most = 0
         for index in sorted(limit.units):
             parts = [self.problem.parts[each] for each in self.problem.units[index].parts]
             inside = [(part, self.touching(part, limit.span)) for part in parts]
-            literals = [literal for _, literal in inside if literal is not None]
-            if not limit.tasks:
-                used += [literal * part.size * limit.scale for part, literal in inside if literal is not None]
-            elif literals:
-                used.append(self.any_of(literals))
-        if not used:
+            inside = [(part, literal) for part, literal in inside if literal is not None]
+            if not inside:
+                continue
+            if limit.tasks:
+                taken[index] = self.any_of([literal for _, literal in inside])
+                most += 1
+            else:
+                taken[index] = sum(literal * part.size * limit.scale for part, literal in inside)
+                most += sum(part.size for part, _ in inside) * limit.scale
+        most = limit.over(most)
+        if not most:
             return
         over = 0
         if limit.cost is not None:
-            most = sum(part.size for part in self.problem.parts) * limit.scale
             over = self.cp.new_int_var(0, most, "")
             self.cost(over, limit.cost, most)
-        self.cp.add(sum(used) <= limit.room + over * limit.one)
+            self._count_overtime(limit, over, most, taken)
+        self.cp.add(sum(taken.values()) <= limit.room + over * limit.one)
+
+    def _count_overtime(self, limit: LimitSpan, over: Expression, most: int, taken: dict[int, Expression]) -> None:
+        if limit.urgent is None:
+            return
+        for_due = self.cp.new_int_var(0, most, "")
+        urgent = sum(each for index, each in taken.items() if index in limit.urgent)
+        self.cp.add(for_due * limit.one >= over * limit.one - urgent)
+        for level, each in ((DUE_OVERTIME_LEVEL, for_due), (OVERTIME_LEVEL, over)):
+            total, at_most = self._overtime.get(level, (0, 0))
+            self._overtime[level] = total + each, at_most + most
 
     def joins(self, unit: Unit, at: int) -> Expression:
         """Whether this part of the unit touches the one before; None when it has none."""
@@ -234,6 +252,8 @@ class WeekModel:
                 placed = self._in_time(part, rank.due)
             missing[rank.level] += part.worth * ~placed
             most[rank.level] += part.worth
+        for level, (over, at_most) in self._overtime.items():
+            missing[level], most[level] = over, at_most
         return list(zip(missing, most, strict=True))
 
     def _early_and_kept(self) -> list[tuple[Expression, int]]:

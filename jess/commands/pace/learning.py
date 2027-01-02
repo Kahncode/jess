@@ -28,8 +28,8 @@ from jess.commands.scheduling.inheritance import read_hours_rules
 from jess.commands.scheduling.rules import list_rules
 from jess.commands.scheduling.spans import Span, meeting
 from jess.commands.series import clock
-from jess.commands.series.engine import NoTimeZoneError, home_zone
 from jess.commands.series.rules import comes_at
+from jess.commands.zones import NoTimeZoneError, current_zone
 from jess.db.pace_models import DayTime, FinishedTask, LearnedCapacity, LearnedRatio
 from jess.db.user import require_user
 from jess.providers.events import Period
@@ -52,7 +52,7 @@ def leave_out(days: DaysOff) -> DaysOff:
 
 async def learn(session: AsyncSession, now: datetime) -> None:
     """Raises `NoTimeZoneError` without a time zone."""
-    zone = await home_zone(session)
+    zone = await current_zone(session)
     await keep_what_happened(session, now, zone)
     today = now.astimezone(zone).date()
     first = today - _LOOKS_BACK

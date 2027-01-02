@@ -16,7 +16,7 @@ from jess.commands.calendars.days import times_of, touches
 from jess.commands.calendars.reading import MARGIN
 from jess.commands.calendars.syncing import UnreadCalendar, sync_accounts
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.series.engine import home_zone
+from jess.commands.zones import current_zone
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.connection_models import CalendarRow, Connection
 from jess.db.time_off_models import TimeOff
@@ -65,7 +65,7 @@ async def busy_time(
     An account you never signed in to has no calendar yet, so it is left out. Raises `NoTimeZoneError` without a time
     zone: whole days can't be placed.
     """
-    await home_zone(session)
+    await current_zone(session)
     signed_in = select(Connection.id).where(Connection.account_id.is_not(None))
     unread = await sync_accounts(session, client, (await session.execute(signed_in)).scalars().all(), now)
     if unread:
@@ -75,7 +75,7 @@ async def busy_time(
 
 async def copied_busy_time(session: AsyncSession, period: Period) -> BusyTime | BusyRefused:
     """The same from the copy as it is, for who has just had it synced."""
-    zone = await home_zone(session)
+    zone = await current_zone(session)
     covers = await covered_period(session)
     if covers and not (covers.starts_at <= period.starts_at and period.ends_at <= covers.ends_at):
         return BusyRefused(covers=covers)

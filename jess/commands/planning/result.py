@@ -98,6 +98,27 @@ class RelaxedRule(_Kept):
     ends_at: datetime
 
 
+class WentOver(_Kept):
+    """A task a day is longer for: urgent, or due before there is time within your limit."""
+
+    item_id: UUID
+    title: str
+    due: date | None
+    # What was left to do of it. None: a plan kept before this was said
+    minutes: int | None = None
+
+
+class DayOverLimit(_Kept):
+    """A day the plan made longer than a limit of yours, and why (D205)."""
+
+    day: date
+    rule_id: UUID
+    # By how much, in time or in tasks, as the limit is
+    minutes: int | None
+    tasks: int | None
+    because: tuple[WentOver, ...]
+
+
 class PinnedOnSomething(_Kept):
     """A block you pinned that is on a meeting, or on another pinned block: it isn't moved."""
 
@@ -115,6 +136,7 @@ class PlanResult(_Kept):
     changed_in_google: tuple[ChangedInGoogle, ...] = ()
     did_not_fit: tuple[DidNotFit, ...] = ()
     relaxed: tuple[RelaxedRule, ...] = ()
+    over_limit: tuple[DayOverLimit, ...] = ()
     collisions: tuple[PinnedOnSomething, ...] = ()
     # Due after the period, with too little time left before
     due_at_risk: tuple[UUID, ...] = ()

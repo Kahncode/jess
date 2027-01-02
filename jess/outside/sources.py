@@ -35,6 +35,7 @@ from jess.commands.planning.result import (
     Refusal,
     RemovedBlock,
     UnansweredRule,
+    WentOver,
 )
 from jess.commands.routines.found import FoundPart
 from jess.commands.routines.kinds import PartRow, RowLink
@@ -100,6 +101,7 @@ DECLARED: dict[type[BaseModel], Declared] = {
     RemovedBlock: _ITEM,
     ChangedInGoogle: _ITEM,
     DidNotFit: _ITEM,
+    WentOver: _ITEM,
     PinnedOnSomething: _ITEM,
     SeriesView: _YOURS,
     CalendarEventView: Declared(Whose.ROW, frozenset({"link"})),

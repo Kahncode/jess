@@ -6,7 +6,6 @@ are in `event_words`.
 """
 
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -26,17 +25,11 @@ from jess.commands.conditions.mail_state import (
 from jess.commands.conditions.moments import said
 from jess.commands.conditions.watch_state import WATCH, happened, read_watch_state
 from jess.commands.series import clock
-from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Item
 from jess.db.reminder_models import Condition, ConditionState
 
 _STATUS_WORDS = {"not_started": "not started", "in_progress": "in progress"}
-
-
-async def zone(session: AsyncSession) -> ZoneInfo:
-    """The home zone, or the device's while none is set; UTC before either is known."""
-    settings = await read_settings(session)
-    return ZoneInfo(settings.home_time_zone or settings.time_zone or "UTC")
 
 
 def status_word(status: str) -> str:
@@ -44,7 +37,7 @@ def status_word(status: str) -> str:
 
 
 async def moment(session: AsyncSession, at: datetime) -> str:
-    return said(at, await zone(session), clock.now())
+    return said(at, await zone_or_utc(session), clock.now())
 
 
 async def at_moment(session: AsyncSession, at: datetime) -> str:
@@ -122,7 +115,7 @@ async def came_true(session: AsyncSession, condition: Condition) -> str:
             line += f" I can't tell right now whether {condition.says}."
         return line
     if (state := await read_event_state(session, condition)) is not None:
-        return f"{said_news(state, await zone(session), clock.now())}."
+        return f"{said_news(state, await zone_or_utc(session), clock.now())}."
     if condition.kind == MAIL_REPLIED and (thread := thread_state(await _saved(session, condition))) is not None:
         return f"{answer_came(thread)}."
     if condition.says is not None:

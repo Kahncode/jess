@@ -22,9 +22,9 @@ from jess.commands.scheduling.kinds import BreakPerHourRule, LimitDayRule
 from jess.commands.scheduling.rules import list_rules
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.scheduling.spans import MIDNIGHT, Span
-from jess.commands.series.engine import NoTimeZoneError, home_zone
 from jess.commands.series.rules import comes_at
 from jess.commands.time_off.off import Off, OffTimes, off_times
+from jess.commands.zones import NoTimeZoneError, current_zone
 from jess.db.item_models import Item
 from jess.db.planning_models import PlannedBlock, TravelBlock
 from jess.providers.events import Period
@@ -65,7 +65,7 @@ class _Taken:
 async def read_days(session: AsyncSession, first: date, last: date, now: datetime) -> list[PlanDay]:
     days = [first + index * _DAY for index in range((last - first).days + 1)]
     try:
-        zone = await home_zone(session)
+        zone = await current_zone(session)
     except NoTimeZoneError:
         return [PlanDay(day=day, spare_minutes=None, windows=[], off=[]) for day in days]
     period = Period(starts_at=comes_at(first, None, zone), ends_at=comes_at(last + _DAY, None, zone))

@@ -29,6 +29,7 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "search_sources",
         "settings_read",
         "spaces_list",
+        "trips_read",
     ),
     frozenset[str](),
 )
@@ -81,12 +82,21 @@ PLAN = {
 }
 # When a person can be reached, asked with a card, and how often to be in touch: only as you say, in a chat or a routine
 OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
+# Where you are moves your hours, your routines and your reminders, so a trip is asked with a card, in a chat or a routine
+TRIPS = dict.fromkeys(
+    ("trips_propose_add", "trips_propose_change", "trips_propose_remove"), frozenset({"decisions.raise_approval"})
+)
 # A planning rule in your own words, asked with a card: only with words you wrote in the run's chat
 OWN_RULES = {"rules_propose_own_words": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a routine
 CHANGE_ROUTINES = {"routines_propose": {"decisions.raise_approval"}}
-# The weekly review is yours to settle: only in a chat, as you say there
+# The weekly review and the goals review are yours to settle: only in a chat, as you say there
 REVIEW = {
+    "goals_review_add_goal": {"reviews.add_year_goal"},
+    "goals_review_end_goal": {"reviews.end_goal"},
+    "goals_review_keep": {"reviews.keep_quarter"},
+    "goals_review_open": {"reviews.open"},
+    "goals_review_say": {"reviews.say_how_it_went"},
     "review_answer": {"reviews.answer"},
     "review_correct": {"reviews.correct"},
     "review_end": {"reviews.finish", "reviews.skip"},
@@ -167,6 +177,13 @@ APP_IMPORTER: Tools = dict.fromkeys(
 )
 # A page, or a read of a service, watched until something happens there. The script is written by a run of its own
 TELLS_WHEN = {"tell_me_when": {"conditions.watch"}}
+# A goal's number, as you say it in a chat, where its page or service is one you gave. And what serves it
+GOALS = {
+    "goals_add_reading": {"measures.add_reading"},
+    "goals_read": set[str](),
+    "goals_serve": {"items.link", "items.unlink"},
+}
+MEASURES = {"goals_measure": {"measures.remove", "measures.set"}}
 # The run that looks at a dump and groups it: its two tools read that dump, and nothing leaves (test_importing_security.py)
 IMPORTER: Tools = dict.fromkeys(("import_list", "import_read"), frozenset[str]())
 # The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
@@ -178,7 +195,7 @@ SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SKILLS | SERVICE_READS | SERVI
 ADDS = WRITES_SCRIPTS | WRITES_SKILLS | CONNECTS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | ADDS | SERVICE_ACTIONS | LOOKS_UP
 # With your words in it
-WATCHED: Tools = UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | CORRECTS_SKILLS
+WATCHED: Tools = UNWATCHED | PLAN | OF_PEOPLE | TRIPS | OWN_RULES | CORRECTS_SKILLS
 # A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
 # the task: its hosts are declared, never asked for by it
 IN_SCRIPTS: Tools = (
@@ -190,6 +207,7 @@ IN_SCRIPTS: Tools = (
     | OFFERS
     | PLAN
     | OF_PEOPLE
+    | TRIPS
     | CHANGE_ROUTINES
     | REVIEW
     | KEEP_IN_ROUTINE
@@ -197,6 +215,7 @@ IN_SCRIPTS: Tools = (
     | GO_THROUGH
     | SERVICES_IN_SCRIPTS
     | APP_IMPORTER
+    | GOALS
 )
 # In a chat of another agent, only what is in the spaces of its key: nothing of Drive
 AGENTS_CHAT = (
@@ -234,7 +253,9 @@ AGENT_RUNS: dict[str, Tools | None] = {
     | ON_TASKS
     | THEME
     | IMPORTS
-    | TELLS_WHEN,
+    | TELLS_WHEN
+    | GOALS
+    | MEASURES,
     # A part of your own in a routine, by itself or as a chat
     "routine_part": WATCHED | KEEP_IN_ROUTINE,
     # A part tried before it is saved: it changes nothing

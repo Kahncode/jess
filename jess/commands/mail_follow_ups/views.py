@@ -7,8 +7,8 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.mail_follow_ups.standing import Stands, standing
+from jess.commands.zones import zone_or_utc
 from jess.db.connection_models import Connection
 from jess.db.mail_follow_models import MailFollow
 from jess.db.mail_models import EmailRow

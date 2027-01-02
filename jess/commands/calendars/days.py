@@ -4,20 +4,10 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, and_, or_
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.series.engine import NoTimeZoneError, home_zone
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.time_off_models import TimeOff
 from jess.providers.events import Period
-
-
-async def zone_or_utc(session: AsyncSession) -> ZoneInfo:
-    """For what doesn't decide anything: your busy time is refused without a time zone."""
-    try:
-        return await home_zone(session)
-    except NoTimeZoneError:
-        return ZoneInfo("UTC")
 
 
 def starts(day: date, zone: ZoneInfo) -> datetime:

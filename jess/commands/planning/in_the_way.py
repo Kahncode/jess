@@ -24,8 +24,8 @@ from jess.commands.planning.cards import close_matters
 from jess.commands.planning.passed import MOST_TIMES, find_slipped, keep_passed, often_put_off, put_off
 from jess.commands.planning.saying import markdown, named
 from jess.commands.planning.settled import IN_THE_WAY, asked_about
-from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
+from jess.commands.zones import current_zone
 from jess.db.item_models import Item
 from jess.db.passed_models import PassedTime
 
@@ -90,7 +90,7 @@ async def _ask(session: AsyncSession, item_id: UUID, now: datetime) -> None:
     )
     by = None
     if item.due is not None:
-        ends = comes_at(item.due + timedelta(days=1), None, await home_zone(session)) - _EVENING
+        ends = comes_at(item.due + timedelta(days=1), None, await current_zone(session)) - _EVENING
         by = max(now, ends)
     card = RaiseDecision(
         kind=KIND,

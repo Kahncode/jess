@@ -52,6 +52,7 @@ export const planRun = (more: Partial<Schemas["PlanRunView"]> = {}): Schemas["Pl
   refusal: null,
   undone: false,
   week: "2026-12-21",
+  keep_day: null,
   result: null,
   ...more,
 });
@@ -72,6 +73,7 @@ export const weeklyReview = (more: Partial<Review> = {}): Review => ({
     { ...part("review.objectives", "Next week's objectives"), id: "next" },
     { ...part("review.plan", "Plan my week"), id: "plan" },
   ],
+  goals: [],
   objectives: [scored("Quote", "done"), scored("Boiler", "not_touched")],
   loose_ends: [
     {
@@ -84,6 +86,7 @@ export const weeklyReview = (more: Partial<Review> = {}): Review => ({
       step: null,
       never: null,
       prepared: null,
+      goal: null,
     },
   ],
   next_week: {

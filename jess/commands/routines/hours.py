@@ -5,12 +5,12 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.objectives.weeks import first_weekday
 from jess.commands.routines.schedule import NamedHours, YourHours
 from jess.commands.routines.spec import RoutineView
 from jess.commands.scheduling.windows import list_windows
 from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 
 
 async def your_hours(session: AsyncSession) -> YourHours:
@@ -24,5 +24,5 @@ async def your_hours(session: AsyncSession) -> YourHours:
 
 
 def next_run(hours: YourHours, routine: RoutineView, after: datetime) -> datetime | None:
-    """The first time it runs after this moment. None: its days have no time for it, or it has nothing on."""
-    return None if routine.empty else hours.next_time(routine.schedule, after)
+    """The first time it runs after this moment. None: its days have no time for it, or it has nothing to do."""
+    return None if routine.rests else hours.next_time(routine.schedule, after)
