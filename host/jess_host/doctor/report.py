@@ -28,7 +28,14 @@ def render_json(results: list[Result], group: str) -> str:
             "group": group,
             "ok": not any(result.status is Status.FAILURE for result in results),
             "results": [
-                {"id": result.id, "status": result.status.value, "message": result.message, "fix": result.fix}
+                {
+                    "id": result.id,
+                    "status": result.status.value,
+                    "message": result.message,
+                    "fix": result.fix,
+                    # False: the check couldn't be made, which counts as a failure
+                    "made": result.stopped_by is None,
+                }
                 for result in results
             ],
         },

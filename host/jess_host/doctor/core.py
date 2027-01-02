@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
-from jess_host.doctor.facts import Context, FactUnavailableError
+from jess_host.doctor.facts import Context, FactTimedOutError, FactUnavailableError
 
 
 class Status(StrEnum):
@@ -19,12 +19,14 @@ class Result:
     One finding. `id` is stable across runs, so the updater can compare the results before and after an update.
 
     `message` says what was found; `fix`, for a warning or a failure, how to fix it.
+    `stopped_by` is what kept the check from being made: it counts as a failure, but nothing was found wrong.
     """
 
     id: str
     status: Status
     message: str
     fix: str | None = None
+    stopped_by: FactUnavailableError | None = None
 
 
 @dataclass(frozen=True)
@@ -52,24 +54,36 @@ def check(
     return register
 
 
+def could_not_check(result_id: str, error: FactUnavailableError, what: str = "") -> Result:
+    """The failure of a check that couldn't be made (fail closed). `what` it couldn't check, when its id doesn't say."""
+    message = f"Could not check{f' {what}' if what else ''}: {error}"
+    return Result(result_id, Status.FAILURE, message, "Fix what stopped the check, then run it again.", error)
+
+
 def run_checks(context: Context, group: str) -> list[Result]:
-    """Run every check of a group. One that can't read what it needs fails, saying why, and the others still run."""
-    results: list[Result] = []
-    for registered in REGISTRY:
-        if registered.group != group:
-            continue
-        try:
-            results.extend(registered.run(context))
-        except FactUnavailableError as error:
-            results.append(
-                Result(
-                    registered.id,
-                    Status.FAILURE,
-                    f"Could not check: {error}",
-                    "Fix what stopped the check, then run it again.",
-                )
-            )
-    return results
+    """
+    Run every check of a group. One that can't read what it needs fails, saying why, and the others still run.
+
+    One that timed out is made once more, after all the others: the machine may have been busy for a moment.
+    """
+    checks = [registered for registered in REGISTRY if registered.group == group]
+    results = {each.id: _run(each, context) for each in checks}
+    for each in checks:
+        first = results[each.id]
+        if any(isinstance(result.stopped_by, FactTimedOutError) for result in first):
+            second = _run(each, context)
+            told = {result.id for result in second}
+            # What the first try found wrong stays, even if the second didn't get that far
+            found = [r for r in first if r.status is Status.FAILURE and r.stopped_by is None and r.id not in told]
+            results[each.id] = found + second
+    return [result for each in checks for result in results[each.id]]
+
+
+def _run(registered: Check, context: Context) -> list[Result]:
+    try:
+        return registered.run(context)
+    except FactUnavailableError as error:
+        return [could_not_check(registered.id, error)]
 
 
 def exit_code(results: list[Result]) -> int:

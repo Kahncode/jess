@@ -1,6 +1,6 @@
 # Trips and your time zone
 
-When you are away, and what time it is for you then ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.10](../spec/technical/03-time.md); `jess/commands/zones.py`, `jess/commands/trips/`; migration 0130). On screen: the cards in the Inbox only.
+When you are away, and what time it is for you then ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.10](../spec/technical/03-time.md); `jess/commands/zones.py`, `jess/commands/trips/`; migration 0131). On screen: the cards in the Inbox only.
 
 ## The time zone you are in
 

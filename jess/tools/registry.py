@@ -44,6 +44,12 @@ RUN_COMMANDS = frozenset(
         # A big one's steps, and the area of one that no label fits
         "items.split",
         "items.note_area",
+        # The number of a goal, and what serves it, as you say in a chat
+        "measures.set",
+        "measures.remove",
+        "measures.add_reading",
+        "items.link",
+        "items.unlink",
         # What Jess knows: the commands themselves hold what a run may say, and what waits for your yes (D136)
         "brain.create_page",
         "brain.link",

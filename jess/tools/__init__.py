@@ -12,6 +12,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `mail`: your emails found, written as drafts, and a message handed over.
 - `routines`: your routines, asked to change by a card, and what comes out of their parts.
 - `reviews`: the weekly review, opened and settled in a chat.
+- `goals`: how your goals go, what measures them and what serves them, in a chat.
 - `free_times`: three free times for a meeting, to offer someone.
 - `questions`: asks you something, and waits for the answer.
 - `code`: Python, a shell, git and a download, run in the sandbox (`sandboxed`), and what they may reach (`ways_out`).
@@ -49,6 +50,7 @@ from jess.tools import (
     files,
     for_agents,
     free_times,
+    goals,
     grants,
     handing_over,
     import_apps,
@@ -100,6 +102,7 @@ __all__ = [
     "files",
     "for_agents",
     "free_times",
+    "goals",
     "grants",
     "handing_over",
     "import_apps",

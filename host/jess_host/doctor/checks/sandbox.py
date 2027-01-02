@@ -25,7 +25,13 @@ def sandbox(context: Context) -> list[Result]:
         message = "The sandbox container isn't there, so there was nothing to check. Jess can't run code meanwhile."
         return [Result("sandbox", Status.WARNING, message, "Start it with `docker compose up --detach`.")]
     wrong = [problem for container in found for problem in _container(context, container)]
-    if wrong := wrong + _runs(context):
+    try:
+        wrong += _runs(context)
+    except FactUnavailableError:
+        if not wrong:
+            raise
+        # What is wrong with the container is told, whether or not a run could be tried
+    if wrong:
         return [Result("sandbox", Status.FAILURE, f"The sandbox isn't closed: {'; '.join(wrong)}.", FIX)]
     message = "The sandbox has every setting it needs, holds nothing of yours, and keeps each run apart."
     return [Result("sandbox", Status.PASS, message)]

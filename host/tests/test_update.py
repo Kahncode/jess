@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from fake_releases import NOT_MADE
 from jess_host.update.context import Context, updates_folder
 from jess_host.update.flow import update
 from jess_host.update.pause import DRAIN_TIMEOUT_SECONDS
@@ -145,11 +146,13 @@ def test_only_a_self_check_failure_new_with_the_release_rolls_it_back(
 
 
 def test_each_run_tells_jess_what_the_self_check_found_and_goes_on_when_jess_cant_take_it(root: Path) -> None:
-    instance = fake(root, failing_checks={"listeners"})
+    instance = fake(root, failing_checks={"listeners", NOT_MADE})
     assert run(instance) == 0
     instance.failing_checks = set()
     assert run(instance) == 0
-    assert instance.self_checks == [[{"id": "listeners", "message": "listeners is wrong."}], []]
+    wrong = {"id": "listeners", "message": "listeners is wrong.", "made": True}
+    unmade = {"id": NOT_MADE, "message": f"{NOT_MADE} is wrong.", "made": False}
+    assert instance.self_checks == [[wrong, unmade], []]
 
     instance.registry["0.2.0"] = Image("0.2.0")
     instance.fail["report_self_check"] = "the admin API answered with 503"

@@ -1,8 +1,9 @@
 import re
+import socket
 from pathlib import Path
 
 import pytest
-from jess_host.doctor.facts import Confined, FactUnavailableError, PublishedPort
+from jess_host.doctor.facts import Confined, FactTimedOutError, FactUnavailableError, PublishedPort
 from jess_host.doctor.system import SystemHost, parse_inspect, parse_proc_net
 
 # Invented lines in the kernel's format: a header, then sl, local, remote, state… and the socket's inode (10th field)
@@ -70,6 +71,21 @@ def test_what_got_out_of_the_process_that_reads_files_is_read_though_it_failed(
             SystemHost().confined("jess-worker-1")
     else:
         assert SystemHost().confined("jess-worker-1") == found
+
+
+def test_docker_or_the_api_too_slow_to_answer_is_told_from_one_that_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    docker = tmp_path / "docker"
+    docker.write_text("#!/bin/sh\nexec /bin/sleep 30\n", encoding="utf-8")
+    docker.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr("jess_host.doctor.system._PROBE_TIMEOUT_SECONDS", 0.1)
+    monkeypatch.setattr("jess_host.doctor.system._HTTP_TIMEOUT_SECONDS", 0.1)
+    with pytest.raises(FactTimedOutError):
+        SystemHost().sandbox_rules("jess-api-1")
+    with socket.create_server(("127.0.0.1", 0)) as silent, pytest.raises(FactTimedOutError):
+        SystemHost().http_status("GET", f"http://127.0.0.1:{silent.getsockname()[1]}/", {}, None)
 
 
 def test_a_symlink_is_told_from_the_file_it_points_to(tmp_path: Path) -> None:

@@ -5,11 +5,11 @@ Writing a wake that is due notifies `jess_wakes` (a trigger), and so does liftin
 once, so a wake due now runs within a second. Each pass is one transaction: it marks the runs cut short interrupted,
 finds what happened that starts a routine (`jess.commands.routines.watching`), then claims the due wakes (`jess.commands.runs.starting`), holding some back after a restart (the gentle restart).
 While the update pause is on, a pass claims nothing. Then it looks after the work that chats handed over, and Jess's on
-its tasks, and looks for work to offer on yours.
+its tasks, looks for work to offer on yours, and follows the numbers of your goals.
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 import psycopg
@@ -17,6 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.work_reports import tell_ended
 from jess.chat.work_waiting import go_on_when_settled
+from jess.commands.goals.looking import start_looks
+from jess.commands.goals.proposing import propose_measures
 from jess.commands.item_work.keeping_up import keep_up
 from jess.commands.routines.chaining import go_on_after_cuts
 from jess.commands.routines.watching import watch_events
@@ -52,7 +54,9 @@ async def claim_pass(database: Database, now: datetime, restart: Restart) -> flo
             return 0
         due_at = await next_due(session, now)
     await _look_after_work(database)
-    await _look_for_work(database)
+    await _try_pass(database, look_for_work, "look for work to offer")
+    await _try_pass(database, start_looks, "read the numbers of goals")
+    await _try_pass(database, propose_measures, "propose how to measure a goal")
     if now < restart.models_from:  # the wakes held back since the restart may start then
         due_at = restart.models_from if due_at is None else min(due_at, restart.models_from)
     if due_at is None:
@@ -82,16 +86,16 @@ async def _look_after_work(database: Database) -> None:
         pass  # at the next pass
 
 
-async def _look_for_work(database: Database) -> None:
-    """What Jess could do on your tasks. Apart, so that whatever stops it, the work under way goes on."""
+async def _try_pass(database: Database, work: Callable[[AsyncSession], Awaitable[None]], does: str) -> None:
+    """What Jess could do on your tasks and goals. Each apart, so that whatever stops it, the work under way goes on."""
     try:
         async with database.transaction() as session:
             if await act_for_instance_user(session) is not None:
-                await look_for_work(session)
+                await work(session)
     except JessIsUpdatingError:
         pass  # at the next pass
     except Exception:  # noqa: BLE001 - at the next pass
-        get_logger().exception("The worker could not look for work to offer")
+        get_logger().exception("The worker could not do a part of its pass", part=does)
 
 
 async def _listen_and_claim(database: Database, url: str, restart: Restart, clock: Clock) -> None:

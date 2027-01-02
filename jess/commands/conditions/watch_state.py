@@ -43,6 +43,10 @@ class WatchState(BaseModel):
     def works(self, sees: str, keep: str) -> WatchState:
         return WatchState(sees=sees, keep=keep, lands=self.lands)
 
+    def fails(self, now: datetime) -> WatchState:
+        since = self.failing_since or now
+        return self.model_copy(update={"failures": self.failures + 1, "failing_since": since})
+
 
 def watch_state(saved: str | None) -> WatchState | None:
     return None if saved is None else WatchState.model_validate_json(saved)

@@ -44,6 +44,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | give a server in the sandbox a key's value, another server's folder, a host or a version you didn't accept | `tests/test_local_mcp.py`, `tests/test_local_mcp_secrets.py` |
 | use a tool its turn didn't have, hand work over again or be less tainted than its turn, as work a chat handed over | `tests/test_handed_work_security.py` |
 | give Jess a task by itself, close the task it works on, or cause an effect without a card because the task says so | `tests/test_task_work_security.py` |
+| change a [goal](goals.md#read-by-a-script) but the one it reads the number of, or call a tool, because of what a page says | `tests/test_goal_measures.py` |
 | allow a [kind of work](work-offers.md#learning), answer an offer of work, or cause an effect because its kind is allowed | `tests/test_work_offers_security.py` |
 | write after its lease expired or it was stopped | `tests/test_run_fence.py` |
 | reach the open web with any of Jess's tools, or a host it wasn't given; or send a key outside the key's own hosts | `tests/test_secrets_egress.py`, `tests/test_egress_proxy.py`, `tests/test_code_tools.py`, `tests/test_code_egress.py` |

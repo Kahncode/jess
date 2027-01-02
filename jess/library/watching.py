@@ -1,5 +1,5 @@
 r"""
-What a script that watches for something takes and gives (tech §3.3), as `library/watching.py` has it for scripts.
+What a script that watches for something, or reads a number, takes and gives (tech §3.3), as `library/watching.py` has it for scripts.
 
 It goes beside the library in each check, and beside each such script that runs: it is always this release's, and no
 file of the library. Pydantic and the standard library alone. Jess reads the page, or asks the service: the script never
@@ -40,5 +40,7 @@ class Seen(BaseModel):
     sees: Annotated[str, Field(max_length=1_000)] = ""
     # Whether what is waited for has happened. None: only someone who reads `sees` can tell, and it is read when it changed
     came_true: bool | None = None
+    # For a script that reads the number of a goal: that number, as the text has it now. None for any other
+    number: Annotated[float, Field(ge=-1e12, le=1e12, allow_inf_nan=False)] | None = None
     # A small value to find again at the next look
     keep: Annotated[str, Field(max_length=300)] = ""
