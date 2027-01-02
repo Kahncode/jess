@@ -138,6 +138,8 @@ row-level security they are under: [the backend](backend.md).
 | `trips` | [trips](trips.md) |
 | `trip_events` | [trips](trips.md) |
 | `trip_looks` | [trips](trips.md) |
+| `trip_items` | [trips](trips.md) |
+| `trip_asks` | [trips](trips.md) |
 
 ## Runs, models and effects
 

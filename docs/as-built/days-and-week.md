@@ -47,8 +47,10 @@ From Jess's copy of your calendars alone: nothing here is asked of Google, nor w
     your own words has no answer kept for the week: nothing is asked of one here.
 - **The days** (`days.py`): `GET /api/plan/days?first=…&last=…`, for up to 100 days, gives each day's windows, as
   moments over clock changes, and `spare_minutes`: from now on, the free time in any window, and no more than the daily
-  limits on everything leave for work with the breaks it earns. None for a day that is over or has no window, and while
-  a calendar can't be read. `off` says [which spaces are off](time-off.md#api) that day, and why.
+  limits on everything leave for work with the breaks it earns, nor, on
+  [a day you travel](trips.md#what-a-trip-changes-in-your-plan), than its own limit leaves for tasks. None for a day
+  that is over or has no window, and while a calendar can't be read. `off` says
+  [which spaces are off](time-off.md#api) that day, and why.
 - **What was displaced** (`displaced.py`): `displaced` in `GET /api/plan` has the blocks Jess moved since the last
   replan because an appointment came on them, with that appointment's title and the change set to undo. It leaves once
   undone, once one of the blocks changed again, or once they began.

@@ -33,9 +33,10 @@ One command reads the calendars, plans the week, writes it to the Jess calendar 
   [off](time-off.md#what-is-planned), and the other spaces may then use that space's work windows. The past blocks of a
   task that can be split count as done.
 - **Travel** (`trips.py`): the trips of your appointments and of the blocks that don't move are taken time. A task to be
-  placed brings its way there and back from home, asked about for noon the next day, and tasks within 2 km of each other
-  may share a trip. Travel that isn't known counts for nothing. Jess's own travel events aren't in the way of a plan,
-  but for those you moved. The plan's trips are written right after it, by `travel.follow`.
+  placed brings its way there and back from home, or from [where you stay on a trip](trips.md#getting-around-there) when
+  that is nearer, asked about for noon the next day, and tasks within 2 km of each other may share a trip. Travel that
+  isn't known counts for nothing. Jess's own travel events aren't in the way of a plan, but for those you moved. The
+  plan's trips are written right after it, by `travel.follow`.
 - **What never moves:** pinned blocks, those of `fixed` items, those that started, those on a day alone, and any whose
   event Jess can't write.
 - **The weeks:** `settings.planning_weeks`, 1 by default and 4 at most, this week included, as your weeks start.
@@ -171,7 +172,8 @@ A planned block that passed, its task not done ([features §7](../spec/features/
 - **"I did it"** frees its new time with the task's own change (`freeing.py`), as for any task.
 - **Put off** is counted from `passed_times`: how often a time passed since the task was last worked on. That is a note
   of yours, a status you set to in progress, a step under it done, an occurrence done, or an answer to the card. A time
-  an event of your calendar was on isn't counted, and one you moved yourself once it had passed is.
+  an event of your calendar was on isn't counted, nor one during a trip that the task
+  [waits out](trips.md#what-waits-until-you-are-home), and one you moved yourself once it had passed is.
 - **The third time** gives no date.
   - One card (`plan.in_the_way`, `in_the_way.py`) asks what is in the way, with the times it had beside it. Its matter
     is its own, `plan.in_the_way:<item>`, and Later leaves it in the Inbox. Until you answer, a replan gives the task no

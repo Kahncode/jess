@@ -1,24 +1,23 @@
 """
 Your trips, added, changed and removed (features §7b): only ever on your yes, as a trip moves what follows you.
 
-A trip is kept under a project: the one given, or a new one named after the place. Removing a trip leaves its project.
+A trip is kept under a project (`projects`): the one given, one you have for it, or a new one. Removing a trip leaves it.
 """
 
 import uuid
-from typing import Annotated, Any, Self
+from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, StringConstraints
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.items.common import OPEN_STATUSES, OriginKind, Preset
-from jess.commands.items.create import CreateItem, example_space
+from jess.commands.items.create import example_space
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.commands.settings import TimeZone
+from jess.commands.trips.projects import is_open_project, new_project, project_for
 from jess.commands.trips.travels import PartOfTrip
-from jess.db.models import Item, Space
-from jess.db.trip_models import Trip, TripEvent
+from jess.db.trip_models import Trip, TripEvent, TripItem
 from jess.db.user import require_user
 
 # A name, never an address of the web nor a control character: it may be someone else's word
@@ -40,6 +39,8 @@ class TripView(BaseModel):
     # None: until your device is back in home's time zone
     ends_at: AwareDatetime | None
     base_address: str | None
+    # There is a bike for you there
+    bike: bool = False
     project_id: UUID
     # Its place and its address may be someone else's words
     untrusted: bool
@@ -83,11 +84,6 @@ def _view(row: Trip) -> TripView:
     return TripView.model_validate(row, from_attributes=True)
 
 
-async def is_open_project(session: AsyncSession, item_id: UUID) -> bool:
-    query = select(Item.id).where(Item.id == item_id, Item.preset == Preset.PROJECT, Item.status.in_(OPEN_STATUSES))
-    return (await session.execute(query)).first() is not None
-
-
 class AddTrip(Command[TripView]):
     command = "trips.add"
     only_yours = True
@@ -97,7 +93,8 @@ class AddTrip(Command[TripView]):
     starts_at: AwareDatetime
     ends_at: AwareDatetime | None
     base_address: BaseAddress | None = None
-    # None: a new one, in the space
+    bike: bool = False
+    # None: the one you have for the place, or else a new one in the space
     project_id: UUID | None = None
     # None: your first
     space_id: UUID | None = None
@@ -109,20 +106,20 @@ class AddTrip(Command[TripView]):
             raise EndsBeforeItStartsError
         if self.project_id is not None and not await is_open_project(session, self.project_id):
             raise NotAProjectError
-        trip_id, project_id = uuid.uuid7(), self.project_id or await self._new_project(session)
+        trip_id, project_id = uuid.uuid7(), await self._project(session)
         values = self.model_dump(exclude={"events", "project_id", "space_id"})
         owner = {"id": trip_id, "user_id": await require_user(session)}
         await session.execute(insert(Trip).values(**owner, **values, project_id=project_id))
         await keep_events(session, trip_id, self.events)
         return Done(f"Added your trip to {self.place}", await get_trip(session, trip_id))
 
-    async def _new_project(self, session: AsyncSession) -> UUID:
-        space_id = self.space_id or (await session.execute(select(Space.id).order_by(Space.id).limit(1))).scalar_one()
-        origin: dict[str, Any] = {}
-        if self.untrusted:
-            origin = {"origin_kind": OriginKind.EXTRACTED, "tainted": True}
-        new = CreateItem(title=self.place, preset=Preset.PROJECT, space_id=space_id, **origin)
-        return (await new.apply(session)).value.id
+    async def _project(self, session: AsyncSession) -> UUID:
+        if self.project_id is not None:
+            return self.project_id
+        if (found := await project_for(session, self.place)) is not None:
+            return found[0]
+        when, more = (self.starts_at, self.ends_at), {"space_id": self.space_id, "untrusted": self.untrusted}
+        return await new_project(session, self.place, *when, **more)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -157,6 +154,7 @@ class TripChanges(BaseModel):
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
     base_address: BaseAddress | None = None
+    bike: bool = False
     project_id: UUID | None = None
     # Whether its place or its address may be someone else's words
     untrusted: bool | None = None
@@ -197,7 +195,7 @@ class ChangeTrip(Command[TripView], TripChanges):
 
 
 class RemoveTrip(Command[None]):
-    """What follows you is in home's time zone again. Its project stays."""
+    """What follows you is in home's time zone again, and what waited for home no longer does. Its project stays."""
 
     command = "trips.remove"
     only_yours = True
@@ -205,7 +203,8 @@ class RemoveTrip(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         trip = await get_trip(session, self.trip_id, lock=True)
-        await session.execute(delete(TripEvent).where(TripEvent.trip_id == trip.id))
+        for of_it in (TripItem, TripEvent):
+            await session.execute(delete(of_it).where(of_it.trip_id == trip.id))
         await session.execute(delete(Trip).where(Trip.id == trip.id))
         return Done(f"Removed your trip to {trip.place}", None)
 

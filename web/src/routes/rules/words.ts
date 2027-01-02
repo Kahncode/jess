@@ -100,6 +100,8 @@ export function wordsOf(
         value: most(parameters),
       };
     }
+    case "limit_travel_day":
+      return { says: "on a day you travel, at most", value: length(parameters.minutes) };
     case "limit_week":
       return { says: "at most", value: `${length(parameters.minutes)} a week` };
     case "longest_task":

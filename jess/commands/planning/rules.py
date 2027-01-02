@@ -18,6 +18,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.busy import BusyRange
+from jess.commands.planning.allowed import lent_by_others, where_allowed
+from jess.commands.planning.away import days_travelling
 from jess.commands.planning.own_words import OwnRule, answers_to, applies, as_rules, read_given
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.can_happen import Book, read_book
@@ -27,6 +29,7 @@ from jess.commands.scheduling.kinds import (
     GapRule,
     HoursRule,
     LimitDayRule,
+    LimitTravelDayRule,
     LimitWeekRule,
     LongestTaskRule,
     LongestWithoutBreakRule,
@@ -90,17 +93,19 @@ class _Translation:
     off: OffTimes
     # Those you keep to your limit
     kept_days: frozenset[date]
+    # Those you travel on, also after these weeks: a due date further out counts them (`feasibility`)
+    travel_days: _Days
     rules: list[Rule] = field(default_factory=list)
     origins: dict[UUID, UUID] = field(default_factory=dict)
 
-    def on_days(
-        self, weekdays: Collection[int] | None, starts: time, ends: time, *, without: Collection[date] = ()
-    ) -> Spans:
-        """The same local hours on each of the days, one span for each: a limit is for one day."""
+    def on_days(self, weekdays: Collection[int] | None, starts: time, ends: time) -> Spans:
+        """The same local hours on each of the days planned."""
+        return self._on([day for day in self.days if weekdays is None or day.weekday() in weekdays], starts, ends)
+
+    def _on(self, days: Iterable[date], starts: time, ends: time) -> Spans:
+        """One span for each day: a limit is for one day."""
         found = []
-        for day in self.days:
-            if day in without or (weekdays is not None and day.weekday() not in weekdays):
-                continue
+        for day in days:
             last = day + _DAY if ends == spans.MIDNIGHT else day
             starts_at, ends_at = comes_at(day, starts, self.zone), comes_at(last, ends, self.zone)
             if starts_at < ends_at:  # a clock change may skip all of it
@@ -135,8 +140,15 @@ class _Translation:
                 self.rules.append(Within(**said, spans=self.on_days(days, starts, ends)))
             case GapRule(minutes=minutes):
                 self.rules.append(Gap(**said, minutes=minutes))
-            case LimitDayRule() as limit:
-                self._add_day_limit(said, limit)
+            case LimitDayRule(minutes=minutes, tasks=most, starts=starts, ends=ends):
+                counts = {
+                    "minutes": minutes,
+                    "max_tasks": most,
+                    "counts_meetings": tasks is None and minutes is not None,
+                }
+                self._add_day_limit(said, counts, self.days, (starts or spans.MIDNIGHT, ends or spans.MIDNIGHT))
+            case LimitTravelDayRule(minutes=minutes):
+                self._add_day_limit(said, {"minutes": minutes}, self.travel_days)
             case LimitWeekRule(minutes=minutes):
                 self.rules.append(Limit(**said, spans=self.weeks(), minutes=minutes))
             case LongestTaskRule(minutes=minutes):
@@ -148,16 +160,19 @@ class _Translation:
             case HoursRule() | OwnWordsRule():
                 pass  # `add_hours`: which one holds for an item is inherited. `add_own`: what it answered
 
-    def _add_day_limit(self, said: dict[str, Any], limit: LimitDayRule) -> None:
+    def _add_day_limit(
+        self,
+        said: dict[str, Any],
+        most: dict[str, Any],
+        days: _Days,
+        hours: tuple[time, time] = (spans.MIDNIGHT, spans.MIDNIGHT),
+    ) -> None:
         """One that is "when possible" gives way for urgent work only, and always holds on the days you keep to it."""
-        counts = said["tasks"] is None and limit.minutes is not None
-        most = {"minutes": limit.minutes, "max_tasks": limit.tasks, "counts_meetings": counts}
         gives_way = said["strength"] is Strength.WHEN_POSSIBLE
         kept = self.kept_days if gives_way else frozenset()
-        hours = limit.starts or spans.MIDNIGHT, limit.ends or spans.MIDNIGHT
-        if within := self.on_days(None, *hours, without=kept):
+        if within := self._on([day for day in days if day not in kept], *hours):
             self.rules.append(Limit(**said, spans=within, only_for_urgent=gives_way, **most))
-        if within := self.on_days(None, *hours, without=set(self.days) - kept):
+        if within := self._on([day for day in days if day in kept], *hours):
             made = uuid.uuid5(said["id"], "kept")
             self.origins[made] = said["id"]
             self.rules.append(Limit(**said | {"id": made, "strength": Strength.ALWAYS}, spans=within, **most))
@@ -213,27 +228,6 @@ class _HoursOf(NamedTuple):
     lent: tuple[spans.Span, ...]
 
 
-def lent_by_others(book: Book, off: OffTimes, space_id: UUID) -> tuple[spans.Span, ...]:
-    """The hours the other spaces have for work, while they are off: this one may use them then (tech §3.11)."""
-    found: list[spans.Span] = []
-    for other, times in off.by_space.items():
-        if other != space_id:
-            found += spans.meeting(book.asked.windows(book.work_windows_of(other)), times)
-    return spans.merged(found)
-
-
-def where_allowed(book: Book, item: Placed, off: OffTimes) -> tuple[spans.Span, ...]:
-    """
-    Where a window of yours meets the hours of all it depends on, never while its space is off.
-
-    The rules are the solver's to weigh.
-    """
-    found = spans.without(book.asked.windows(book.every_window), off.of(item.space_id))
-    for each in book.asked.theirs(item):
-        found = spans.meeting(found, each.spans)
-    return found
-
-
 async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     session: AsyncSession,
     item_ids: Collection[UUID],
@@ -263,7 +257,8 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     items = [*await read_placed(session, item_ids), *also]
     off = await off_times(session, spans.Span(period.starts_at, period.ends_at), zone)
     kept = (await session.execute(select(KeptDay.day).where(KeptDay.day.in_(days)))).scalars()
-    made = _Translation(zone, days, items, off, frozenset({*kept, *([keep_day] if keep_day else [])}))
+    travel_days = await days_travelling(session, days[0], until.astimezone(zone).date())
+    made = _Translation(zone, days, items, off, frozenset({*kept, *([keep_day] if keep_day else [])}), travel_days)
     rules = await list_rules(session)
     for rule in rules:
         made.add(rule)

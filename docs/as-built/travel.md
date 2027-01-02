@@ -20,14 +20,15 @@ How long it takes to go from one place to another, and which way you would go
 - **The rules:** one row of `travel_rules`, once you changed one (`GET`/`PATCH /api/travel-rules`, the command
   `travel.change_rules`, undone as any other). `TravelRules` of `rules.py` holds the defaults: bike in your city, public
   transport elsewhere or beyond 8 km; your city is within 10 km of home; a taxi takes 10 minutes to come, parking the
-  bike 5. Distances are in a straight line.
-- **The choice** comes with its `reason`: `in_your_city`, `too_far`, `outside_your_city`. When that mode has no route,
-  or takes longer than the time available, public transport (or what you set for elsewhere) is tried, then walking up to
-  2 km, then a taxi: `usual_has_no_route` or `usual_too_slow`, with the mode it stands in for. When nothing is quick
-  enough, `in_time` is false.
+  bike 5. Distances are in a straight line. [On a trip](trips.md#getting-around-there), it is on foot or by public
+  transport.
+- **The choice** comes with its `reason`: `in_your_city`, `too_far`, `outside_your_city`, `on_a_trip`. When that mode
+  has no route, or takes longer than the time available, public transport (or what you set for elsewhere) is tried, then
+  walking up to 2 km, then a taxi: `usual_has_no_route` or `usual_too_slow`, with the mode it stands in for. When
+  nothing is quick enough, `in_time` is false.
 - **Not known:** `Unknown`, with why: `no_key`, `key_refused`, `no_answer`, `no_position` (an address kept as typed),
-  `no_home`, `home_not_found`, `no_route`, `no_timetable` (public transport more than 100 days ahead, or 7 back). A mode
-  that couldn't be asked is never passed over for the next.
+  `no_home`, `no_base`, `home_not_found`, `no_route`, `no_timetable` (public transport more than 100 days ahead, or 7
+  back). A mode that couldn't be asked is never passed over for the next.
 - **The memory:** `memory.py` keeps each answer 10 minutes, in the process alone, and two questions at once for one trip
   make one request. Google's terms let no travel time be stored: never write one to the database. A
   [travel block](#travel-blocks) keeps only when it starts and ends, as its event does. A failure isn't kept.
@@ -53,11 +54,13 @@ The [Week](web-plan.md#the-week) shows them, and [Today](web-today.md#today) tho
   drops links, phone numbers, the names of calling services and rooms. It works from a list of words, so a rare place
   may be missed.
 - **From where to where** (`between.py`, `working_out.py`): each day, the place before and the place after, on any
-  calendar, else home, the one default place Settings has. With less than 3 hours between two places there is one trip,
-  straight from one to the other; with more, home and back out when both trips fit. When a passing failure leaves that
-  unknown, neither is written, and both are tried again. What began on an earlier day and still goes on keeps its way
-  back. Within 150 m is the same place, with no trip. A place inside another appointment somewhere else has no trip and
-  is flagged.
+  calendar, else home, the one default place Settings has, or [where you stay on a trip](trips.md#getting-around-there).
+  With less than 3 hours between two places there is one trip, straight from one to the other; with more, home and back
+  out when both trips fit.
+  - When a passing failure leaves that unknown, neither is written, and both are tried again.
+  - What began on an earlier day and still goes on keeps its way back.
+  - Within 150 m is the same place, with no trip. A place inside another appointment somewhere else has no trip and is
+    flagged.
 - **The times:** by your rules, or by the mode you asked for, rounded up to 5 minutes. The way there ends when the event
   begins, the way back starts when it ends. A trip that can't be made in time leaves as soon as you can, with `in_time`
   false.
