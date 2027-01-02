@@ -22,7 +22,7 @@ from jess.commands.items.common import OPEN_STATUSES, ItemFields, Priority, Stat
 from jess.commands.items.filters import ItemFilter, conditions
 from jess.commands.items.labels import LabelView
 from jess.commands.items.next_step import NextStep, next_steps
-from jess.commands.items.planned import Planned, read_planned
+from jess.commands.items.planned import PlannedTimes, read_planned
 from jess.commands.series.views import OccurrenceView, current_occurrences
 from jess.db.models import Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 
@@ -73,7 +73,7 @@ class ItemSummary(ItemFields):
     # A repeating item's oldest open occurrence: the one ticking it finishes
     occurrence: OccurrenceView | None
     # Its planned times to come. None: it has none
-    planned: Planned | None
+    planned: PlannedTimes | None
     # The goals it serves, by their ids
     serves: list[UUID]
 

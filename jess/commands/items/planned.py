@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.items.next_step import coming_times
 
 
-class Planned(BaseModel):
+class PlannedTimes(BaseModel):
     """An item's planned times to come: the first one, from when or only its day, and the windows they start in."""
 
     starts_at: datetime | None
@@ -21,14 +21,14 @@ class Planned(BaseModel):
     today: bool = Field(exclude=True)
 
 
-async def read_planned(session: AsyncSession, item_ids: Sequence[UUID] | None = None) -> dict[UUID, Planned]:
+async def read_planned(session: AsyncSession, item_ids: Sequence[UUID] | None = None) -> dict[UUID, PlannedTimes]:
     """Those of these items, or of every item, that have a planned time to come."""
     times = await coming_times(session, item_ids)
     windows = await _windows_at(session, [each.starts_at for each in times if each.starts_at])
-    found: dict[UUID, Planned] = {}
+    found: dict[UUID, PlannedTimes] = {}
     for each in times:
         first = found.setdefault(
-            each.item_id, Planned(starts_at=each.starts_at, on_date=each.on_date, window_ids=[], today=each.today)
+            each.item_id, PlannedTimes(starts_at=each.starts_at, on_date=each.on_date, window_ids=[], today=each.today)
         )
         first.window_ids.extend(id_ for id_ in windows.get(each.starts_at, ()) if id_ not in first.window_ids)
     return found

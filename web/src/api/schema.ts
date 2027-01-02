@@ -8382,10 +8382,10 @@ export interface components {
              * @enum {string}
              */
             kind: "added" | "changed" | "moved";
-            now: components["schemas"]["jess__chat__changed__Planned"] | null;
+            now: components["schemas"]["Planned"] | null;
             /** Title */
             title: string;
-            was: components["schemas"]["jess__chat__changed__Planned"] | null;
+            was: components["schemas"]["Planned"] | null;
         };
         /**
          * Changes
@@ -11441,7 +11441,7 @@ export interface components {
             place_id: string | null;
             /** Plan From */
             plan_from: string | null;
-            planned: components["schemas"]["jess__commands__items__planned__Planned"] | null;
+            planned: components["schemas"]["PlannedTimes"] | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
@@ -14263,6 +14263,7 @@ export interface components {
             /** To Plan */
             to_plan: number;
         };
+        Planned: string;
         /**
          * PlannedBlock
          * @description A block the plan added or moved: `was` is where it was before.
@@ -14302,6 +14303,18 @@ export interface components {
             on_date: string | null;
             /** Starts At */
             starts_at: string | null;
+        };
+        /**
+         * PlannedTimes
+         * @description An item's planned times to come: the first one, from when or only its day, and the windows they start in.
+         */
+        PlannedTimes: {
+            /** On Date */
+            on_date: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Window Ids */
+            window_ids: string[];
         };
         /**
          * PlannedWhen
@@ -18546,7 +18559,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        jess__chat__changed__Planned: string;
         /**
          * Kind
          * @enum {string}
@@ -18588,18 +18600,6 @@ export interface components {
          * @enum {string}
          */
         jess__commands__imports__views__Going: "grouping" | "parts" | "paused" | "stopped" | "done";
-        /**
-         * Planned
-         * @description An item's planned times to come: the first one, from when or only its day, and the windows they start in.
-         */
-        jess__commands__items__planned__Planned: {
-            /** On Date */
-            on_date: string | null;
-            /** Starts At */
-            starts_at: string | null;
-            /** Window Ids */
-            window_ids: string[];
-        };
         /**
          * Role
          * @enum {string}

@@ -155,7 +155,11 @@ async def test_asking_opens_the_list_and_a_name_that_is_not_there_is_asked_about
         await item(session, "Paint", space_id=home)
         for _ in range(2):
             await item(session, "Garden", preset=Preset.PROJECT, space_id=home)
-    asked = {"name": "Waiting in Home", "asked": "Show me what waits for someone in Home", "status": "waiting"}
+    asked: dict[str, Any] = {
+        "name": "Waiting in Home",
+        "asked": "Show me what waits for someone in Home",
+        "status": "waiting",
+    }
     desk.outside.answers = [
         calls("views_show", **asked, label="home"),
         calls("views_show", **asked, project="Garden"),

@@ -16,7 +16,7 @@ from sqlalchemy.orm import aliased
 
 from jess.commands.items.common import OPEN_STATUSES, Owner, Status, subtree
 from jess.commands.items.next_step import your_today
-from jess.commands.items.planned import Planned, read_planned
+from jess.commands.items.planned import PlannedTimes, read_planned
 from jess.db.item_models import Item, ItemLabel, ItemLink
 
 
@@ -102,7 +102,7 @@ async def _by_plan(session: AsyncSession, where: ItemFilter) -> list[ColumnEleme
     planned = await read_planned(session)
     found: list[ColumnElement[bool]] = []
 
-    def those(chosen: dict[UUID, Planned]) -> ColumnElement[bool]:
+    def those(chosen: dict[UUID, PlannedTimes]) -> ColumnElement[bool]:
         return Item.id.in_(list(chosen))
 
     if where.window_id is not None:
