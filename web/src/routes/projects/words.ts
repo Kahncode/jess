@@ -116,8 +116,8 @@ export function progressLine(item: Pick<Item, "progress" | "done_kind">): {
   const text = words.part
     ? `${words.count} ${words.part.total === 1 ? "task" : "tasks"} done${words.left ? `, ${words.left}` : ""}`
     : words.count;
-  const added = progress.added_last_7_days;
-  return { text, note: added ? `${plural(added, "task")} added this week.` : null };
+  const grew = item.done_kind === "finite" ? progress.grew_min : 0;
+  return { text, note: grew ? `${length(grew)} more to do than four weeks ago.` : null };
 }
 
 export { plural };

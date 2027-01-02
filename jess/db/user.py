@@ -34,6 +34,9 @@ BOOKKEEPING_TABLES = frozenset(
     {
         "asked_tasks",
         "look_backs",
+        # What reads a measure by itself, and the goals one was thought of for: the engine's, beside the measures
+        "measure_looks",
+        "measure_proposals",
         "script_repairs",
         "users",
         "change_sets",
