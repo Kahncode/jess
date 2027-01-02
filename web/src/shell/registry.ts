@@ -1,5 +1,5 @@
 // What a screen and a settings page give to be listed: the navigation is built from src/screens.ts, so nothing is
-// listed before its screen exists (docs/guides/frontend.md, Adding a screen).
+// listed before its screen exists (docs/guides/frontend-screens.md, Adding a screen).
 
 import type { AnyRoute } from "@tanstack/react-router";
 import type { ComponentType } from "react";

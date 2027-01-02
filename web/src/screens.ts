@@ -1,5 +1,5 @@
 // The app's screens and settings pages: each adds itself here, in the same change that builds it. The router and the
-// navigation read these lists, so an entry appears only once its screen exists (docs/guides/frontend.md).
+// navigation read these lists, so an entry appears only once its screen exists (docs/guides/frontend-screens.md).
 
 import { activityScreen } from "@/routes/activity/screen";
 import { automationsScreen } from "@/routes/automations/screen";

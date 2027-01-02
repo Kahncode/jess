@@ -4,7 +4,7 @@ How you sign in to Jess, and where its credentials are kept.
 
 ## Signing in
 
-Passkeys (WebAuthn) and setup codes, as tech §1.9 and D54 describe; the code is in `jess/access/` and `jess/api/access.py`, the screen in the [web app](frontend.md).
+Passkeys (WebAuthn) and setup codes, as tech §1.9 and D54 describe; the code is in `jess/access/` and `jess/api/access.py`, the screen in the [web app](frontend.md#sign-in).
 
 - **Address:** `web.address` (`WEB__ADDRESS`; `JESS_ADDRESS` in `config/.env`, which the installer writes as `https://<server>.<tailnet>.ts.net`; `http://localhost:5173` in development). The API doesn't start without it. Passkeys are bound to its host (the relying party's ID), a passkey answer made for any other origin is refused, and the guard refuses every write under `/api` whose `Origin` isn't it, public routes included.
 - **Passkeys:** py_webauthn checks every answer; the browser's own `navigator.credentials` makes them. Discoverable, with the user verified, no attestation kept. A passkey stores its credential ID, public key, signature counter, transports, AAGUID and whether it is synced, never a private key. Every ceremony's challenge is stored in `passkey_challenges` for 5 minutes and taken once, so an answer can't be replayed.

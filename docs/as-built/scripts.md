@@ -95,7 +95,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 
 `/api/library/scripts` ([library_scripts.py](../../jess/api/library_scripts.py)), yours alone: no run may call these commands. Each answers with the whole page and can be undone.
 
-- **The list:** each script says what it `takes`, as JSON Schema (none until one passed its checks), from which [a routine's page](frontend.md) makes the form of a part.
+- **The list:** each script says what it `takes`, as JSON Schema (none until one passed its checks), from which [a routine's page](web-brain.md#a-routines-page) makes the form of a part.
 - **The page:** `GET /{name}` has what it does, its code and tests, how often it ran and failed, its versions, and the routines, scripts, skills and planning rules that use it.
 - **Its code and tests:** `PUT /{name}` answers once the checks ran. One that fails is kept in the folder, as a change by hand is, and the page has it as `edit` with what the checks said; the last version that passed goes on. A save names the version it started from (409 `changed_meanwhile`).
 - **An earlier version:** `POST /{name}/go-back` is checked with the library as it is now. If it fails, nothing changes (`checks_failed`).
@@ -126,7 +126,7 @@ A script that breaks is mended, and what is repeated is offered to be kept: [lea
 - **In plain words:** what a draft says to you is refused if it has code in it (`jess/library/plain.py`), so no question shows any. What code writes of a release leaves such lines out.
 - **Using one is yours alone:** no run may. It is put on the version in use now, checked again, then written. When a file changed since, code puts the two together. Where both changed the same lines, it is refused (`draft_outdated`) and goes on waiting. A skill has no code to check: it is held to [its limits](skills.md#a-skill) again.
 - **From an import,** your yes was given on [its card](imports.md#jobs-scripts-and-skills), so code uses the draft by itself once it passed, and it has no card in the Inbox.
-- **The API:** `GET /api/library/drafts`, `POST /api/library/drafts/{id}/use`, which answers once the checks ran, and `POST /api/library/drafts/{id}/drop`. The [Brain](frontend.md#skills-and-scripts) shows each on its page, and Settings lists them.
+- **The API:** `GET /api/library/drafts`, `POST /api/library/drafts/{id}/use`, which answers once the checks ran, and `POST /api/library/drafts/{id}/drop`. The [Brain](web-brain.md#skills-and-scripts) shows each on its page, and Settings lists them.
 - **One card each in the Inbox** (`waiting.py`, kind `library.change`), which never notifies: what would be different, Use it, Drop it. It follows the drafts in the same transaction, so what is answered anywhere is answered everywhere, and Undo brings the card back. It can't be answered as a decision (409 `standing_decision`): using a draft runs its checks.
 
 ## What Jess changed by itself

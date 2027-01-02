@@ -64,7 +64,7 @@ The production Compose file, and the end-to-end stack. What checks a running one
 
 - **The fake Google** ([tests/fake_google](../../tests/fake_google/__init__.py)) is one more container, `fake-google`, on `secrets-internet`: Jess's image for its Python packages, with `tests/` mounted. The image holds none of it (`.dockerignore`), which CI's `stack` job checks.
 - **The fake OpenRouter** ([tests/fake_openrouter_server.py](../../tests/fake_openrouter_server.py)) is another, `fake-openrouter`, made the same way. A journey tells it what the models answer, and hear in a recording, next, and asks it what they were given to read.
-- **The fake push service** ([tests/fake_push_server.py](../../tests/fake_push_server.py)) is another, `fake-push`: a test makes a device there, and reads what reached it. A journey tells the browser to subscribe with it ([how](../guides/frontend.md#end-to-end-journeys)).
+- **The fake push service** ([tests/fake_push_server.py](../../tests/fake_push_server.py)) is another, `fake-push`: a test makes a device there, and reads what reached it. A journey tells the browser to subscribe with it ([how](../guides/end-to-end.md#the-fake-push-service)).
 - **`secrets` reaches them** through its settings `google`, `openrouter` and `push`.
   - `openrouter` has only an `address`, which answers for `openrouter.ai`, and `push` one for the browsers' push services.
   - `google` has two: `address`, which then answers for `oauth2.googleapis.com`, `www.googleapis.com`, `people.googleapis.com`, `gmail.googleapis.com`, `places.googleapis.com` and `routes.googleapis.com`, and `sign_in`, the page the browser opens.

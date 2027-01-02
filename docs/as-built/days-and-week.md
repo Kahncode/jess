@@ -32,7 +32,7 @@ From Jess's copy of your calendars alone: nothing here is asked of Google, nor w
 
 ## A day
 
-What [Today](frontend.md) shows ([features §19b](../spec/features/09-views-and-channels.md)): `jess/commands/day/`, `jess/api/day.py`.
+What [Today](web-today.md#today) shows ([features §19b](../spec/features/09-views-and-channels.md)): `jess/commands/day/`, `jess/api/day.py`.
 
 - **`GET /api/days/{day}?zone=Europe/Brussels`:** the day from its midnight to the next in the zone you are in, so 23 or 25 hours when the clocks change: the events and calendars as in [`/api/calendar/events`](calendars.md#the-calendar-copy), the trips that touch it, the tasks planned in it, and what is free in your windows. It asks Google nothing.
 - **Tasks:** one entry per planned block, at times or on the day alone. Finishing a task early deletes its blocks to come, so the change sets that finished one that day say which were there (`finished.py`): it stays in the day, done, with `finished_by`, the change set to undo. A repeating task is done for the times up to then.

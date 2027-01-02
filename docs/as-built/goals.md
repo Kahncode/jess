@@ -1,6 +1,6 @@
 # Goals
 
-Every goal has a number: where it is, where it should be by now, and how it goes (features §3; D204). The code is `jess/commands/goals/`, its tables `jess/db/goal_models.py` (migration 0130), the chat's tools `jess/tools/goals.py`. In the API, in chats and [on screen](frontend.md).
+Every goal has a number: where it is, where it should be by now, and how it goes (features §3; D204). The code is `jess/commands/goals/`, its tables `jess/db/goal_models.py` (migration 0130), the chat's tools `jess/tools/goals.py`. In the API, in chats and [on screen](web-plan.md#how-a-goal-goes).
 
 ## Where the number comes from
 

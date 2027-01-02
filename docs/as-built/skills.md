@@ -77,7 +77,7 @@ Copied at the first use after a release (`shipping.py`).
 
 ## The API
 
-`/api/library/skills`: the list, each with when it was used, by which routines, and whether it is parked, failing, pinned or locked. The rest is about one, for [its page in the Brain](frontend.md#skills-and-scripts); each write is yours alone, answers with the whole page and can be undone.
+`/api/library/skills`: the list, each with when it was used, by which routines, and whether it is parked, failing, pinned or locked. The rest is about one, for [its page in the Brain](web-brain.md#skills-and-scripts); each write is yours alone, answers with the whole page and can be undone.
 
 - **`GET /{name}`:** its text, its file, its example with whether it passes, how often it was used and went wrong, who uses it, its versions, and [the last change Jess made to it](scripts.md#what-jess-changed-by-itself).
 - **`PUT /{name}`:** when it is used and how. One that can't be used, yours from here or by hand, is kept as the page's `edit` with why, and the version before goes on. A save names the version it started from (409 `changed_meanwhile`).

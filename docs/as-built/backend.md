@@ -73,7 +73,7 @@ The notes are also in the image, `/app/release-notes.md`, for the updater.
 
 ## Onboarding
 
-The wizard's steps are the app's ([front-end guide](../guides/frontend.md#adding-an-onboarding-step)); Jess keeps only what the data can't tell, in `jess/commands/onboarding/` (features §4b):
+The wizard's steps are the app's ([front-end guide](../guides/frontend-screens.md#adding-an-onboarding-step)); Jess keeps only what the data can't tell, in `jess/commands/onboarding/` (features §4b):
 
 - **Progress:** `GET /api/onboarding` gives when you first finished, and a mark for each step or feature: `skipped`, `confirmed` (`POST /api/onboarding/confirm`, for a step whose data was there from the start, such as your windows, or that sets nothing up, Trust: it is done; migration 0037), or `met` (there when you finished, opened from its card, or, for mail, [chosen already](mail.md#what-you-allow)).
   - Whether any other step is done is read from what it sets up, never stored.

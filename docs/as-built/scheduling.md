@@ -5,7 +5,7 @@ When things may happen ([features §7](../spec/features/03-planning-and-time.md)
 - The [routes](routes.md#windows-rules-and-the-plan) and [commands](commands.md#time-and-the-plan) are listed with the backend's.
 - The [solver](#the-solver) places tasks in time, for a [replan](replanning.md#replanning) and [between two of them](replanning.md#between-replans).
 - [A day](days-and-week.md#a-day) puts together what is planned in it.
-- The windows, rules and travel rules are changed in [Settings, Schedule rules](frontend.md); what one task or project says, on [its page](frontend.md).
+- The windows, rules and travel rules are changed in [Settings, Schedule rules](web-plan.md#schedule-rules); what one task or project says, on [its page](web-plan.md#when-it-can-happen).
 - **Windows:** `windows`, a name and a time-zone mode (follows you, [on trips too](trips.md), or fixed in a zone), and whether it is for work (`work`, false unless given), with their hours in `time_ranges`: ranges of a weekday, and the hours of one date, which replace its weekday's (none: nothing that day). An end at `00:00` is the day's end; hours past midnight are two ranges. A window a rule uses isn't removed (409 `window_in_use`), and two never have the same name, whatever the case (409 `window_name_taken`).
 - **Opening hours:** `opening_hours`, of a place (so of every item there), of one item, of a mode, or of [a person](people.md#when-they-can-be-reached), always in their own time zone, with the same ranges and dates. `GET /api/opening-hours` leaves out people's.
 - **Rules:** `rules`, one row each, whichever page set it, so `GET /api/rules` lists them all.

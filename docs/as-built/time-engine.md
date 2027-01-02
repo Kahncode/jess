@@ -137,4 +137,4 @@ Everything Jess does by itself, and stopping it (features §9; `jess/commands/au
   - Each claim pass first moves a routine's due wake that a pause or a skip holds to its first time nothing holds, with no run and no missed card, and a paused condition's wake to its next check without checking it, so a resume before a time lets it run, and nothing a pause skipped is caught up.
   - A pause that ended while Jess was offline still passes over the times it covered.
   - "Personal is paused until Mon 04/01. Your reminders still come."
-- **Not yet:** costs (M6), and changing an automation by talking (M6). The screen is in the [front end](frontend.md).
+- **Not yet:** costs (M6), and changing an automation by talking (M6). The screen is in the [front end](web-brain.md#automations).

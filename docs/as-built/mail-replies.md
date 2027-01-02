@@ -1,6 +1,6 @@
 # Writing and sending emails
 
-A reply ready when someone expects one, in Gmail and on its card, sent only as you allow (features §14, §18; tech §1.5, §5.1; D120, D142, D145; migration 0073; `jess/commands/mail_replies/`, `jess/tools/mail.py`, `jess/api/mail.py`), in the API and [the Inbox](frontend.md). An email nobody answered is [asked again](mail-follow-ups.md). What the mailbox lets Jess do: [Mail](mail.md).
+A reply ready when someone expects one, in Gmail and on its card, sent only as you allow (features §14, §18; tech §1.5, §5.1; D120, D142, D145; migration 0073; `jess/commands/mail_replies/`, `jess/tools/mail.py`, `jess/api/mail.py`), in the API and [the Inbox](web-today.md#mail-in-the-inbox). An email nobody answered is [asked again](mail-follow-ups.md). What the mailbox lets Jess do: [Mail](mail.md).
 
 ## Whether Jess writes
 

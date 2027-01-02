@@ -1,6 +1,6 @@
 # Notifications, as built
 
-What may interrupt you, when, and why (features §22), and how it reaches a device (M11). The target: [tech §3.12](../spec/technical/03-time.md), D13, D154, D155, D157, D161, D162. What shows them, and Settings, Notifications: [the front end](frontend.md).
+What may interrupt you, when, and why (features §22), and how it reaches a device (M11). The target: [tech §3.12](../spec/technical/03-time.md), D13, D154, D155, D157, D161, D162. What shows them, and Settings, Notifications: [the front end](web-today.md#notifications).
 
 ## What notifies
 

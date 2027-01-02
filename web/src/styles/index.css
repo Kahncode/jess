@@ -1,6 +1,6 @@
 /*
  * Jess's styles. Every rule is in a cascade layer, so a user's theme, in none, overrides any of them (tech §1.19,
- * docs/guides/frontend.md). Only @font-face is outside: a layer doesn't apply to it.
+ * docs/guides/frontend-styles.md). Only @font-face is outside: a layer doesn't apply to it.
  *
  * The components' look is components.css, plain CSS, also built into web/design/mockups.html: imported, never copied.
  * The tokens are web/design/tokens.css, generated from tokens.json by scripts/design_system.py: imported, never copied.

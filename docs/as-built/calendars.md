@@ -4,7 +4,7 @@ The accounts you connect, the copy of their calendars, what Jess writes in them,
 
 ## Connected accounts
 
-Google accounts and their calendars (tech §5.1, D67, D69; migrations 0025, 0029 and 0030). What is in the calendars: [the calendar copy](#the-calendar-copy). What Jess writes there: [writing in the calendars](#writing-in-the-calendars). The screens: [Connections, the onboarding and the Week](frontend.md).
+Google accounts and their calendars (tech §5.1, D67, D69; migrations 0025, 0029 and 0030). What is in the calendars: [the calendar copy](#the-calendar-copy). What Jess writes there: [writing in the calendars](#writing-in-the-calendars). The screens: [Connections](web-connections.md), [the onboarding](web-settings.md#the-onboarding) and [the Week](web-plan.md#the-week).
 
 - **A connection** (`connections`, `jess/commands/connections/`) is one account: provider, kind (`personal` or `work`), space, the provider's stable account id, name, what was granted, the project of its app, and its health, written by commands.
   - Its name in the vault is `google:<id>`, and the inventory's secrets with that name are its own, listed with it. It starts `broken`, `not_signed_in`.

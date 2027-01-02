@@ -4,7 +4,7 @@ When the [solver](scheduling.md#the-solver) runs, and what is done with what it 
 
 ## Replanning
 
-One command reads the calendars, plans the week, writes it to the Jess calendar and says what changed ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D79, D84](../spec/decisions.md); migration 0039): `jess/commands/planning/`, `jess/api/plan.py`. The [Week](frontend.md) calls it.
+One command reads the calendars, plans the week, writes it to the Jess calendar and says what changed ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D79, D84](../spec/decisions.md); migration 0039): `jess/commands/planning/`, `jess/api/plan.py`. The [Week](web-plan.md#the-plan-on-the-week) calls it.
 
 - **A run:** `POST /api/plan/replan` answers 202 with its run, kept in `plan_runs`, and queues the job `plan.run`.
   - One at a time: a second request gets the replan under way, or 409 `planning_now` while an exception is placed or a [first plan](#the-first-plan) is made or written. One asked for a coming week gets that 409 too while a replan that isn't for that week is under way.
@@ -32,7 +32,7 @@ One command reads the calendars, plans the week, writes it to the Jess calendar 
 
 ## The first plan
 
-Shown before it is written, the only one that is ([features §4b, §7](../spec/features/02-onboarding-and-capture.md); migration 0042): `draft.py`, with the runs and the job of a [replan](#replanning). The [onboarding's step](frontend.md) shows it.
+Shown before it is written, the only one that is ([features §4b, §7](../spec/features/02-onboarding-and-capture.md); migration 0042): `draft.py`, with the runs and the job of a [replan](#replanning). The [onboarding's step](web-settings.md#its-steps) shows it.
 
 - **To show it:** `POST /api/plan/first` starts a run of the kind `preview`, or gives the one under way (409 `planning_now` during a replan or an exception). It syncs, gathers and solves as a replan does, then ends `planned` with the plan as its `result`, and writes no event and no block. Its block ids are for that answer alone. The run keeps the plan and a digest of all it was made from (`plan_runs.draft`). 409 `no_jess_calendar`, `no_time_zone` or `nothing_to_plan` when there is nothing to show.
 - **Your yes:** `POST /api/plan/first/{run_id}/keep` starts another run (`keeps`). It syncs, and reads everything again for the moment the plan was made for. With the same digest, that plan is written as it was shown, in one change set, and the run becomes a `replan`: from there on it is one like any other. Travel is worked out again, but no block moves for it.

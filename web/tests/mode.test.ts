@@ -1,4 +1,4 @@
-// The mode is set before the first paint: the saved choice, else light (docs/guides/frontend.md, Modes)
+// The mode is set before the first paint: the saved choice, else light (docs/guides/frontend-styles.md, Modes)
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

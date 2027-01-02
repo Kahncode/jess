@@ -1,5 +1,5 @@
 """
-The built web app (`web/dist`), served by the API in the image (docs/guides/frontend.md, Serving).
+The built web app (`web/dist`), served by the API in the image (docs/guides/frontend.md, Addresses).
 
 Hashed files under `/assets/` are cached for a year; every other file, the page first, is revalidated at each use, so a
 new version shows at the next load. An address no route matches gets the page, where the app's router takes over, except

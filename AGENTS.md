@@ -74,7 +74,11 @@ What to read first:
 - Before writing an agent's run or a tool: [docs/guides/agent-runs.md](docs/guides/agent-runs.md).
 - Before changing the script library or what a new instance starts with: [docs/guides/scripts.md](docs/guides/scripts.md).
 - Before writing or reviewing a test: [docs/guides/testing.md](docs/guides/testing.md).
-- Before writing front-end code: [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests.
+- Before writing front-end code: [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, the API, formats, the service worker and tests.
+- Before adding a screen, a settings page, an onboarding step, a setup guide or a card: [docs/guides/frontend-screens.md](docs/guides/frontend-screens.md).
+- Before writing styles or a component, or showing Markdown: [docs/guides/frontend-styles.md](docs/guides/frontend-styles.md):
+  layers, tokens, modes, Markdown and the theme.
+- Before writing an end-to-end journey: [docs/guides/end-to-end.md](docs/guides/end-to-end.md).
 - Before changing the Release workflow or the image's signature: [docs/guides/releasing.md](docs/guides/releasing.md).
 - Before changing the installer: [docs/guides/installing.md](docs/guides/installing.md).
 
@@ -166,7 +170,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **End to end** (Linux or macOS, Docker; CI runs it each night, not in `ci-ok`)
 
-- `uv run scripts/e2e.py [--no-build] [--keep] [-- <Playwright arguments>]`: build the three images, start a new production stack of its own against a fake Google, OpenRouter and push service, run every journey of `web/e2e/` in a browser on a computer and a phone, and remove it. `-- --project phone task` runs only those of `task.spec.ts`, on the phone. A failure leaves its trace and screenshot in `web/test-results/`. How to add a journey: [docs/guides/frontend.md](docs/guides/frontend.md#end-to-end-journeys).
+- `uv run scripts/e2e.py [--no-build] [--keep] [-- <Playwright arguments>]`: build the three images, start a new production stack of its own against a fake Google, OpenRouter and push service, run every journey of `web/e2e/` in a browser on a computer and a phone, and remove it. `-- --project phone task` runs only those of `task.spec.ts`, on the phone. A failure leaves its trace and screenshot in `web/test-results/`. How to add a journey: [docs/guides/end-to-end.md](docs/guides/end-to-end.md).
 
 **Model benchmark** (by hand only; it spends money)
 

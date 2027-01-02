@@ -7,7 +7,7 @@ The end-to-end journeys: the production stack against a fake Google, OpenRouter 
 
 What follows `--` goes to Playwright. The stack is its own Compose project, in .tmp/e2e, which each run empties first:
 it never touches the one of scripts/stack.py. A journey that fails leaves its trace and screenshot in web/test-results/,
-with the containers' logs, and a report in web/playwright-report/. How to add a journey: docs/guides/frontend.md.
+with the containers' logs, and a report in web/playwright-report/. How to add a journey: docs/guides/end-to-end.md.
 """
 
 import argparse

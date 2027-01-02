@@ -53,7 +53,7 @@ Effects of `filing.py`, by the tools `drive_create`, `drive_change`, `drive_move
 
 ## The screen
 
-"What I see in Drive", from Change on the account ([front end](frontend.md)): `web/src/routes/settings/drive-page.tsx`. It says that Google allows more than Jess uses, also when an earlier sign-in still does. Back from Google, it shows what each permission's test found.
+"What I see in Drive", from Change on the account ([front end](web-connections.md#connections)): `web/src/routes/settings/drive-page.tsx`. It says that Google allows more than Jess uses, also when an earlier sign-in still does. Back from Google, it shows what each permission's test found.
 
 ## Tests
 

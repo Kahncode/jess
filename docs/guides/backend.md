@@ -37,7 +37,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess sandbox-probe` | what a run in the [sandbox](../as-built/sandbox.md) could reach, tried from inside runs, as JSON: exits 1 when a rule doesn't hold. `jess doctor --security` reads it |
 | `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
-In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md), Addresses). Neither `api` nor `worker` runs the migrations: they are a step of their own, before the app starts (§1.11). `python -m jess` sets the umask to `002` before anything else, so files Jess writes are group-readable and group-writable (§1.14).
+In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md#addresses)). Neither `api` nor `worker` runs the migrations: they are a step of their own, before the app starts (§1.11). `python -m jess` sets the umask to `002` before anything else, so files Jess writes are group-readable and group-writable (§1.14).
 
 ### The parts of `jess/`
 

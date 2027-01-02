@@ -1,6 +1,6 @@
 // What a setup guide is (features §18c, tech §5.6): the steps you take on someone else's site, the values to bring back,
 // then the test of what you made. A definition is plain data, fixed in each release, and `SetupGuide`
-// (components/guide.tsx) draws every one. How to add one: docs/guides/frontend.md, Adding a setup guide.
+// (components/guide.tsx) draws every one. How to add one: docs/guides/frontend-screens.md, Adding a setup guide.
 
 /** A sentence, in parts: text, or a page on someone else's site, linked where the sentence needs it. */
 export type Sentence = readonly (string | { text: string; href: string })[];

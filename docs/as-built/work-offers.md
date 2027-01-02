@@ -48,7 +48,7 @@ What is built of Jess seeing what it could do on your tasks, and learning what i
 
 ## On screen
 
-[The Inbox, What I can do alone and the task's page](frontend.md). What sits beside each card is typed (`jess/commands/decisions/task_work.py`): the offer's task, what Jess would do and what would still ask; for `work.allow`, your last yeses, five at most. The journey is `web/e2e/work.spec.ts`.
+[The Inbox](web-today.md#what-jess-learned-and-the-work-it-takes), [What I can do alone](web-settings.md#what-i-can-do-alone) and [the task's page](web-plan.md#jess-on-it). What sits beside each card is typed (`jess/commands/decisions/task_work.py`): the offer's task, what Jess would do and what would still ask; for `work.allow`, your last yeses, five at most. The journey is `web/e2e/work.spec.ts`.
 
 ## Tests
 
