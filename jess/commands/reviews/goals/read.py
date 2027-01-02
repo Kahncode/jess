@@ -21,7 +21,7 @@ from jess.commands.reviews.goals.quarters import (
 from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.loose_ends import QuestionView, read_loose_ends
 from jess.commands.reviews.parts import at_part
-from jess.commands.reviews.rows import ReviewState, get_review
+from jess.commands.reviews.rows import ReviewState, get_review, off_in
 from jess.commands.routines.read import ShownPart, routine_run
 from jess.db.review_models import Review
 
@@ -52,6 +52,11 @@ class GoalsReviewView(BaseModel):
 
 async def read_goals_review(session: AsyncSession, review: Review) -> GoalsReviewView:
     goals, quarters, said = await read_all(session), Quarters.of(review.for_day), await read_said(session, review)
+    off = await off_in(session, review)
+
+    def is_on(goal: GoalView) -> bool:
+        return goals.items[goal.id].space_id not in off
+
     return GoalsReviewView(
         id=review.id,
         state=ReviewState(review.state),
@@ -63,9 +68,9 @@ async def read_goals_review(session: AsyncSession, review: Review) -> GoalsRevie
         run_id=review.run_id,
         parts=(await routine_run(session, review.run_id)).parts,
         at_part_id=await at_part(session, review),
-        year=year_goals(goals, quarters, said),
-        next_year=next_year_goals(goals, quarters),
-        objectives=quarter_goals(goals, quarters, said),
+        year=[each for each in year_goals(goals, quarters, said) if is_on(each.goal)],
+        next_year=[each for each in next_year_goals(goals, quarters) if is_on(each)],
+        objectives=[each for each in quarter_goals(goals, quarters, said) if is_on(each.goal)],
         stalled=await read_loose_ends(session, review),
         next_quarter=await read_next_quarter(session, goals, review),
     )

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.pauses import is_paused
 from jess.commands.routines.hours import your_hours
-from jess.commands.routines.returning import Return, day_of, returns
+from jess.commands.routines.returning import Return, day_of, last_come, returns
 from jess.commands.routines.rows import list_routines
 from jess.commands.routines.spec import RoutineView, Shipped
 from jess.commands.scheduling.spans import Span, merged
@@ -48,9 +48,9 @@ def _comes(routine: RoutineView, row: Routine | None) -> bool:
 
 
 async def last_return(session: AsyncSession, now: datetime) -> Return | None:
-    """What the return briefing tells of: the last time off that is over. None: there was none."""
+    """What the return briefing tells of: the last return whose morning has come. None: there was none."""
     briefing = next((each for each in await list_routines(session) if each.shipped is Shipped.RETURN), None)
     if briefing is None:
         return None
     found = returns(await your_hours(session), briefing.schedule, await read_away(session, now), now)
-    return next((each for each in reversed(found) if each.until <= now), None)
+    return last_come(found, now)

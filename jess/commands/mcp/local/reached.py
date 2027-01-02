@@ -26,6 +26,7 @@ from shared.mcp_contract import MOST_HOSTS
 
 class ServerHostKind(ApprovalKind):
     name = "mcp.host"
+    own_times = ("expires_at",)
     undated = "It doesn't reach it until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:

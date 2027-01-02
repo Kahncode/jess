@@ -62,6 +62,11 @@ def returns(hours: YourHours, schedule: Schedule, away: Away, now: datetime) -> 
     return [found[at] for at in sorted(found)]
 
 
+def last_come(found: list[Return], now: datetime) -> Return | None:
+    """The last whose morning has come: two spaces off until the same day may be back on different ones."""
+    return next((each for each in reversed(found) if each.at <= now), None)
+
+
 def day_of(at: datetime, hours: YourHours) -> Span:
     day = at.astimezone(hours.zone).date()
     return Span(comes_at(day, None, hours.zone), comes_at(day + _DAY, None, hours.zone))

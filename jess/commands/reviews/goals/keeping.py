@@ -26,7 +26,7 @@ from jess.commands.reviews.goals.quarters import Quarters, how_it_went, read_sai
 from jess.commands.reviews.goals.saying import keep_word
 from jess.commands.reviews.kinds import ReviewKind, quarter_name
 from jess.commands.reviews.next_week import leave_out
-from jess.commands.reviews.rows import get_open
+from jess.commands.reviews.rows import get_open, off_in
 from jess.db.review_models import Review, ReviewLeftOut
 
 
@@ -55,6 +55,8 @@ class NotForTheYearError(CommandError):
 async def read_next_quarter(session: AsyncSession, goals: Goals, review: Review) -> NextQuarter:
     query = select(ReviewLeftOut.item_id).where(ReviewLeftOut.review_id == review.id)
     left = set((await session.execute(query)).scalars())
+    off = await off_in(session, review)
+    left |= {each for each, row in goals.served.tree.rows.items() if row.space_id in off}
     found = next_quarter_of(goals, Quarters.of(review.for_day), await read_said(session, review), left)
     outside = await outside_items(session, [each.source_id for each in found.suggestions])
     for each in found.suggestions:

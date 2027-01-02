@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.routines.kinds import PartRow
 from jess.commands.time_off.about import about_cards, spaces_of
-from jess.commands.time_off.away import off_now
+from jess.commands.time_off.away import off_now, read_away
 from jess.db.models import Space
 
 
@@ -31,9 +31,16 @@ async def without_off(session: AsyncSession, rows: Sequence[PartRow], now: datet
     return [row for row in rows if not is_off(row)]
 
 
+async def left_out(session: AsyncSession, now: datetime) -> frozenset[UUID]:
+    """The spaces left out of what you answer. None once everything is off: it is there as you, or a rule, asked for it."""
+    away = await read_away(session, now)
+    off = away.off_at(now)
+    return frozenset() if off == away.off.spaces else off
+
+
 async def off_words(session: AsyncSession, now: datetime) -> str:
     """For a part of your own, which a model works on."""
-    if not (off := await off_now(session, now)):
+    if not (off := await left_out(session, now)):
         return ""
     names = (await session.execute(select(Space.name).where(Space.id.in_(off)).order_by(Space.name))).scalars()
     return f" The user is off {' and '.join(names)} now: leave out everything about it."

@@ -41,8 +41,10 @@ class FinishReview(Command[None]):
             from jess.commands.reviews.goals.closing import end_the_year  # noqa: PLC0415 - which reads reviews
 
             await end_the_year(session, review)
+        # As you saw them while it was open
+        asked = await read_loose_ends(session, review)
         await _end(session, self.review_id, ReviewState.DONE)
-        for each in await read_loose_ends(session, review):
+        for each in asked:
             if each.about is About.NEVER and each.answer is None:
                 await PassOver(item_id=each.item.id).apply(session)
         return Done(f"The {said(review)} is done", None)

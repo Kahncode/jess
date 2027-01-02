@@ -122,7 +122,10 @@ it names, else the accounts, events, emails, reminders and routines it names.
   passed over are [never caught up](time-engine.md#automations) and are on no missed card. `/api/automations` says
   `paused` with `by: time_off`, until when.
 - **What the others show:** the built-in parts of a brief or a wrap leave out the rows about a space that is off
-  (`routines/leaving_out.py`), and a part of your own is told which those are.
+  (`routines/leaving_out.py`), and a part of your own is told which those are, in a chat too.
+- **The reviews**, while open, leave out that space: its goals, objectives, questions and suggestions. A goal of its
+  whose year is over doesn't end with the goals review, but in the next one. With everything off, a review you open
+  yourself is whole.
 - **Notifications:** the second step of [the gate](notifications.md#the-gate). By default, only failures and the
   reminders you asked for come through. Confirmed rules give their own list in place of that one.
 - **Cards** (`jess/commands/decisions/while_off.py`): the times Jess set by itself (`DecisionKind.own_times`) move to

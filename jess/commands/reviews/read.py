@@ -15,7 +15,7 @@ from jess.commands.reviews.next_week import NextWeek, read_next_week
 from jess.commands.reviews.other_goals import read_other_goals
 from jess.commands.reviews.parts import at_part
 from jess.commands.reviews.planning import ReviewPlan, read_review_plan
-from jess.commands.reviews.rows import ReviewState, get_review
+from jess.commands.reviews.rows import ReviewState, get_review, off_in
 from jess.commands.routines.read import ShownPart, routine_run
 from jess.commands.series import clock
 from jess.db.review_models import Review
@@ -44,7 +44,7 @@ class WeeklyReviewView(BaseModel):
 
 
 async def read_review(session: AsyncSession, review: Review) -> WeeklyReviewView:
-    now = clock.now()
+    now, off = clock.now(), await off_in(session, review)
     return WeeklyReviewView(
         id=review.id,
         state=ReviewState(review.state),
@@ -55,7 +55,7 @@ async def read_review(session: AsyncSession, review: Review) -> WeeklyReviewView
         run_id=review.run_id,
         parts=(await routine_run(session, review.run_id)).parts,
         at_part_id=await at_part(session, review),
-        objectives=await read_last_week(session, review.week),
+        objectives=[each for each in await read_last_week(session, review.week) if each.item.space_id not in off],
         goals=await read_other_goals(session, review),
         loose_ends=await read_loose_ends(session, review),
         next_week=await read_next_week(session, review, now),

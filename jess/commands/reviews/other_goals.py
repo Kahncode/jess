@@ -15,7 +15,7 @@ from jess.commands.items.time_boxes import is_quarter
 from jess.commands.reviews.goals.quarters import yearly
 from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.numbers import is_asked_about, is_time
-from jess.commands.reviews.rows import ReviewState
+from jess.commands.reviews.rows import ReviewState, off_in
 from jess.db.review_models import Review, ReviewGoal
 from jess.db.user import require_user
 
@@ -36,7 +36,7 @@ def other_goals(goals: Goals) -> list[uuid.UUID]:
 
 async def due_goals(session: AsyncSession, review: Review) -> list[uuid.UUID]:
     """What a review that opens now goes through."""
-    goals, row = await read_all(session), ReviewGoal
+    goals, row, off = await read_all(session), ReviewGoal, await off_in(session, review)
     query = select(row.item_id, func.max(Review.for_day)).join(Review, Review.id == row.review_id)
     query = query.where(Review.kind == ReviewKind.WEEKLY, Review.state == ReviewState.DONE).group_by(row.item_id)
     last = dict((await session.execute(query)).all())
@@ -44,7 +44,8 @@ async def due_goals(session: AsyncSession, review: Review) -> list[uuid.UUID]:
     def rhythm(item_id: uuid.UUID) -> ReviewRhythm:
         return ReviewRhythm(goals.items[item_id].review_rhythm or ReviewRhythm.WEEKLY)
 
-    return [each for each in other_goals(goals) if is_time(rhythm(each), last.get(each), review.week)]
+    others = [each for each in other_goals(goals) if goals.items[each].space_id not in off]
+    return [each for each in others if is_time(rhythm(each), last.get(each), review.week)]
 
 
 async def go_through(session: AsyncSession, review: Review) -> None:
@@ -60,5 +61,5 @@ async def read_other_goals(session: AsyncSession, review: Review) -> list[GoalVi
     ids = (await session.execute(query)).scalars().all()
     if not ids:
         return []
-    goals = await read_all(session)
-    return [goals.view(each) for each in ids if each in goals.items]
+    goals, off = await read_all(session), await off_in(session, review)
+    return [goals.view(each) for each in ids if each in goals.items and goals.items[each].space_id not in off]

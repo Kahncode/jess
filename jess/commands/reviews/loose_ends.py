@@ -9,7 +9,7 @@ Loose ends (features §10, §11): what the weekly review asks you about.
   you want under way at once are. Passed over at three reviews, it is `in_the_way` instead.
 
 They are found once, as the review opens. One that settled itself since isn't asked. A goals review asks in the same way
-about what stalled (`goals.stalled`).
+about what stalled (`goals.stalled`). Nothing is asked about a space that is off.
 """
 
 import uuid
@@ -31,7 +31,9 @@ from jess.commands.reviews.goals.stalled import find_stalled
 from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.numbers import find_numbers, unsaid
 from jess.commands.reviews.prepared import Prepared, read_prepared
-from jess.commands.reviews.rows import previous
+from jess.commands.reviews.rows import off_in, previous
+from jess.commands.routines.leaving_out import left_out
+from jess.commands.series import clock
 from jess.commands.settings import read_settings
 from jess.commands.slow_burn.finding import NeverGotTo, never_got_to
 from jess.db.item_models import Item
@@ -68,19 +70,24 @@ class QuestionView(BaseModel):
 
 async def find_questions(session: AsyncSession, kind: ReviewKind, day: date) -> list[tuple[About, UUID]]:
     """What a review for this day asks about now: of a weekly one, the first of the week it plans."""
+    off, goals = await left_out(session, clock.now()), await read_all(session)
     if kind is ReviewKind.GOALS:
-        return find_stalled(await read_all(session), Quarters.of(day))
-    numbers = [(About.NUMBER, each) for each in await find_numbers(session, day)]
-    return numbers + await _loose_ends(session, day)
+        found = find_stalled(goals, Quarters.of(day))
+        return [(about, each) for about, each in found if goals.items[each].space_id not in off]
+    numbers = [each for each in await find_numbers(session, day) if goals.items[each].space_id not in off]
+    return [(About.NUMBER, each) for each in numbers] + await _loose_ends(session, day, off)
 
 
-async def _loose_ends(session: AsyncSession, week: date) -> list[tuple[About, UUID]]:
+async def _loose_ends(session: AsyncSession, week: date, off: frozenset[UUID]) -> list[tuple[About, UUID]]:
     waited = await _said_to_wait(session, week)
-    projects = [(About.NO_STEP, each) for each in without_step(await read_tree(session), waited)[:_MOST_PROJECTS]]
+    tree = await read_tree(session)
+    stuck = [each for each in without_step(tree, waited) if tree.rows[each].space_id not in off]
+    projects = [(About.NO_STEP, each) for each in stuck[:_MOST_PROJECTS]]
     asked = {item_id for _, item_id in projects}
     never = [each for each in await never_got_to(session) if each.item.id not in asked]
     settings = await read_settings(session)
     under_way = await _under_way(session, {each.item.id for each in never})
+    never = [each for each in never if each.space_id not in off]
     room = max(0, min(settings.slow_burn_a_week, settings.slow_burn_under_way - under_way))
     return projects + [
         (About.IN_THE_WAY if each.passed_over >= _PASSED_OVER else About.NEVER, each.item.id) for each in never[:room]
@@ -146,9 +153,10 @@ async def read_loose_ends(session: AsyncSession, review: Review) -> list[Questio
     stands = await _still(session, review, rows, tree, never)
     asked = [each.item_id for each in rows if each.about in _NEVER and each.item_id in tree.rows]
     prepared = await read_prepared(session, tree, asked)
-    views = []
+    off, views = await off_in(session, review), []
     for each in rows:
         still = (About(each.about), each.item_id) in stands.questions
+        still = still and each.item_id in tree.rows and tree.rows[each.item_id].space_id not in off
         if each.item_id in tree.rows and (each.answer is not None or still):
             views.append(_view(each, tree.rows, never.get(each.item_id), prepared.get(each.item_id), stands.goals))
     return views
