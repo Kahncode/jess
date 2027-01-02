@@ -225,6 +225,7 @@ The spec's security rules are requirements, enforced in code and covered by test
 ### 4. Quality Gates
 
 - No code file over 300 lines, no function over 50 lines.
+- **Docs are modular:** one topic per page, at most 300 lines, and no line over 600 characters: what lists many things is a list or a table with one thing per line, so two changes rarely meet on one line. A page that outgrows this is split by topic, and its folder's index lists the new page. Each fact has one page; others link to it. `docs/research/` and `docs/brand/` are left as they are.
 - **CI runs the full suite, and is the only place that does.** Before committing, run the test files you changed and those that cover the code you touched, by name. fact then runs `scripts/change_tests.py`.
 - Before you write, change, delete or review a test, read the general testing rules (`/kahnclaude:testing`, or those in a fact run's prompt) and Jess's own ([docs/guides/testing.md](docs/guides/testing.md)): the fewest tests that pin the behaviour, at the cheapest level that can fail.
 - Anything the security model depends on has a security test; a rule no run may break has an invariant test (§1.17). One for each rule, where it is enforced, not one for each feature that goes through it.
