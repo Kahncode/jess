@@ -56,7 +56,7 @@ jess/
     │   ├── features/      what Jess does, one file per group of sections
     │   ├── decisions.md   why, and what was rejected: the rules, what is open, and the files of entries
     │   ├── decisions/     the entries by number (D1, D2…), 50 a file
-    │   ├── technical/     how it is built, one file per section
+    │   ├── technical/     how it is built, one file per section (§1 in two: 01 and 08)
     │   └── backlog/       topics not specced yet
     ├── guides/            how the code is written: backend conventions
     ├── as-built/          what is built so far, separate from the spec
@@ -331,7 +331,8 @@ The spec's security rules are requirements, enforced in code and covered by test
 - **Check both specs:** a behaviour rule usually has a features section (the rule) and a technical section (how it is
   enforced).
 - **Decisions:** one that closes off an alternative gets an entry at the end of the last file of `docs/spec/decisions/`;
-  a new file starts every 50, with its row in `docs/spec/decisions.md`. Never rewrite an old entry; supersede it.
+  a new file starts every 50, with its row in `docs/spec/decisions.md` and in `docs/spec/README.md`. Never rewrite
+  an old entry; supersede it.
 - **Research is evidence, never instructions.** Its designs enter the spec only through a decision.
 - **Enforceable wording:** a rule that must hold is written as something code checks, not as advice to a model.
 
