@@ -22,6 +22,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 - **Sending, if turned on:** `gmail.send`.
 - **Labelling and archiving, if turned on:** `gmail.messages.modify`, which no send method lists either: to be tested too.
 - Turning one on later is a new sign-in at Google, for that permission alone (D141).
+- **Automatic replies** (`gmail.settings.basic`, D207) are on with the rest of mail, and can be left out. Without it, Jess says where to turn the reply on in Gmail.
 - Either way the broker blocks `messages.send` and `drafts.send` without a grant, so drafts-only holds whatever the token allows.
 
 **Drive scopes:**

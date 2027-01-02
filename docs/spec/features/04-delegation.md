@@ -52,8 +52,12 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 
 ## 9c. Realistic capacity and coaching
 
-- Jess learns **how much you actually get done**, not how much fits in the calendar. It compares planned vs done per day, per kind of work and per window, and learns how your real effort compares to estimates (per mode and per project), from what happens to blocks and an optional quick "took longer / about right / quicker" in the wrap.
+- Jess learns **how much you actually get done**, not how much fits in the calendar. It compares planned vs done per day, per kind of work and per window, and how long things really take you (per mode and per project).
+- **It asks, and it sees.** There is no timer. Jess sees what was not done, and the blocks moved, extended or split, and the wrap asks about a few tasks: "took longer / about right / quicker".
+- **It gets better from the first answers (D202).** There is no learning month. One task changes little, and each further one counts for more, so the plan improves from the first week and never jumps on a single bad day.
+- **Jess's length is the one planned with (D201),** also where you gave one yourself: people judge their own time badly. What you said is kept and shown beside it ("you said 1 h, I plan 1 h 30").
 - It separates slips caused by outside events (a meeting added, an emergency) from overcommitment; trips and time off don't count against you.
-- The solver plans to your **realistic capacity with a buffer**, not to the free time in the calendar, so the plan stops needing constant rescheduling.
+- The solver plans to your **realistic capacity with a buffer**, never above the daily limit you set (§7), so the plan stops needing constant rescheduling.
 - All of this is computed by scripts (statistics), not by the AI.
-- When the numbers drift (chronic slipping, estimates far off, a capacity trend), Jess raises it on an Inbox card, and can coach you when you talk about it (coaching is a skill: factual, tied to dated evidence, never shaming).
+- **Coaching is a role Jess takes as much as you want (D203).** It is a part of a routine (§10), in the weekly review to start with: what the numbers say about your week, and what to try in the next one. You move it, change its words, put it in another routine or turn it off. It is never a notification, nor a card of its own. You can ask for it in a chat at any time.
+- **How it coaches is a skill:** factual, tied to dated evidence, never shaming. It follows your words in "How to work with me".

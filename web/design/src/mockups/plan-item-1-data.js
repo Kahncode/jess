@@ -6,7 +6,7 @@
   Plan.items = () => ({
     'Compare boiler quotes': {
       kind: 'task', parent: 'Home repairs', state: ['', 'Planned, moved three times'], owner: 'You',
-      facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['After', 'Boiler access'], ['Where', 'Home'], ['Holds up', 'Book the installer'], ['Priority', 'Medium'], ['Label', 'Home']],
+      facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min. You said 30 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['After', 'Boiler access'], ['Where', 'Home'], ['Holds up', 'Book the installer'], ['Priority', 'Medium'], ['Label', 'Home']],
       docBy: 'Jess, Thu 10/12',
       doc: `Two quotes are in, and they are closer than they look: the first leaves out taking the old boiler away. <span class="sure claimed">The old one is from 2004</span>, so it needs replacing this winter.
 
@@ -39,7 +39,7 @@
       log: [['Jess', 'today 10:31', 'Found two of three examples. They are in the plan.'], ['You', 'today 10:30', 'Finished the outline.'], ['Jess', 'Mon 14/12', 'Added 2 tasks from the weekly call: handouts and the guest list.']],
     },
     'Run 10 km by June': {
-      kind: 'goal', parent: 'Personal', state: ['done', 'On track'], owner: 'You',
+      kind: 'goal', parent: 'Personal', state: ['done', 'On track'], owner: 'You', act: ['plus', 'Add a run'],
       facts: [['Measure', 'Longest run, in km'], ['Target', '10 km by 30/06/27'], ['How I know', 'You tell me in the weekly review'], ['Label', 'Health']],
       docBy: 'Jess, Sun 13/12',
       doc: '**6.5 km now, 10 km by June.** You need about 500 m more each month. You have added more than that since October.',
@@ -47,6 +47,23 @@
       habits: [['Tuesday run', 'Every week, 40 min', 'Done 5 of the last 6'], ['Long run on Saturday', 'Every week, 60 min', 'Done 4 of the last 6']],
       jess: { next: [['Sun 20/12', 'Ask how far you ran']] },
       log: [['You', 'Sun 13/12', '6.5 km, slow but fine.'], ['Jess', 'Sun 29/11', 'Moved the midweek run from Thursday to Tuesday. Thursdays were missed four times.']],
+    },
+    'Save €6,000 in 2027': {
+      kind: 'goal', parent: 'Personal', state: ['soon', 'Behind: €900, and €1,500 by now'], owner: 'You',
+      facts: [['Measure', 'Saved this year, in euros'], ['Target', '€6,000 by 31/12/27'], ['How I know', 'I ask you each month'], ['Reviewed', 'In the goals review, every 3 months']],
+      docBy: 'Jess, Tue 30/03',
+      doc: '**€900 now, €6,000 by December.** At this pace you reach €3,600. It needs about €570 a month from April.',
+      progress: { part: 15, text: '€900 of €6,000', note: 'A quarter of the year is gone. On pace would be €1,500.' },
+      tasks: [['Compare savings accounts', '45 min'], ['Cancel the second phone plan', '15 min']],
+      jess: { next: [['Fri 30/04', 'Ask how much you saved'], ['In the weekly review', 'Suggest one of these tasks first']] },
+      log: [['You', 'Wed 31/03', '€300 again.']],
+    },
+    'Learn Portuguese': {
+      kind: 'goal', parent: 'Personal', state: ['', 'No number yet'], owner: 'You',
+      facts: [['By', '31/12/27']],
+      measure: true,
+      jess: { next: [] },
+      log: [['You', 'Today, 10:38', 'Added from the Jess bar.']],
     },
     'Find three examples': {
       kind: 'task', parent: 'Northwind workshop', state: ['active', 'In progress'], owner: 'Jess',
