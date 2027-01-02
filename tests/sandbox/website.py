@@ -42,9 +42,17 @@ def main(compose: list[str]) -> int:
         assert jess.stdin is not None
         assert jess.stdout is not None
         said: list[dict[str, object]] = []
-        # Its log goes to the same place
-        while (line := jess.stdout.readline()) and line.strip() != "there":
-            said += [json.loads(line)] if line.startswith('{"state"') else []
+        waits = False
+        # Its log goes to the same place, and says why when it ends early
+        while not waits and (line := jess.stdout.readline()):
+            waits = line.strip() == "there"
+            if line.startswith('{"state"'):
+                said.append(json.loads(line))
+            elif not waits:
+                print(line, end="")
+        if not waits:
+            print(json.dumps(said, indent=1))
+            return 1
         during, memory = browsers(), run("sandbox", "python", "-c", _MEMORY).strip()
         jess.stdin.write("stop\n")
         jess.stdin.flush()

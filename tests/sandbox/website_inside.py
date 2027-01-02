@@ -9,25 +9,25 @@ import asyncio
 import json
 import sys
 from typing import Any
+from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import text
 
 from jess.agents import website_doer
 from jess.commands import Actor, execute
 from jess.commands.decisions.answering import AnswerDecision
 from jess.commands.decisions.templates import ApproveAnswer
+from jess.commands.decisions.views import read_decision
 from jess.commands.effects.doing import make_approved
-from jess.commands.effects.requesting import RequestEffect
 from jess.commands.layer import ChangeSetRow, recording
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind, hold, open_run
 from jess.commands.runs.on_a_website import OnAWebsite
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.spaces import CreateSpace
-from jess.commands.websites.action import DoOnWebsite, Filled
+from jess.commands.websites.action import DoOnWebsite
 from jess.commands.websites.ending import Ending
 from jess.db.database import Database
 from jess.db.effect_models import EffectRow
-from jess.db.models import Space
 from jess.db.user import act_for_instance_user, create_user
 from jess.jobs import Work
 from jess.settings import get_settings
@@ -73,20 +73,15 @@ class Jess:
             "refused": [*site.refused],
         }
 
-    async def _approved(self) -> Any:  # noqa: ANN401
+    async def _approved(self) -> UUID:
         async with self.work.transaction() as session:
-            space_id = (await session.execute(select(Space.id).limit(1))).scalar_one()
             run_id = await open_run(session, NewRun(RunKind.AGENT, "background", ["website_do"]))
-        address = "http://forms.example.com/"
-        values = (Filled(name="Name", value="Ada Example"),)
-        wanted = DoOnWebsite(
-            space_id=space_id, address=address, site="forms.example.com:80", what="Book a table", values=values
-        )
-        asks = frozenset({"effects.request"})
-        async with hold(self.work, self.client, run_id) as held, held.work(asks).transaction() as session:
-            card = (await execute(session, RequestEffect.of(wanted, None), actor=Actor.JESS)).value.card
-        assert card is not None
+        values = [{"name": "Name", "value": "Ada Example"}]
+        wanted = {"address": "http://forms.example.com/", "what": "Book a table", "values": values}
+        async with hold(self.work, self.client, run_id) as held:
+            asked = await call_tool(held, "website_do", wanted)
         async with self.work.transaction() as session:
+            card = await read_decision(session, UUID(str(asked.content["decision_id"])))
             answer = AnswerDecision(decision_id=card.id, version=card.version, answer=ApproveAnswer(approved=True))
             await execute(session, answer, actor=Actor.YOU)
         # Undo's ten seconds are over
