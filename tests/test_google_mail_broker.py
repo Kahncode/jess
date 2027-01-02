@@ -36,7 +36,7 @@ def body(content: object) -> bytes:
 @pytest.fixture
 def bench(tmp_path: Path) -> Bench:
     # Everything on, so that nothing below is refused by Google for lack of a permission
-    choice = MailChoice(on=True, send=True, organize=True)
+    choice = MailChoice(on=True, send=True, organize=True, auto_reply=True)
     return Bench(Vault.open(tmp_path / "vault.db", new_key()), choice=choice)
 
 
@@ -58,6 +58,7 @@ async def account(bench: Bench) -> SignedInAccount:
         "messages/18f1/attachments/ANGjdJ8",
         "threads/18f1?format=full",
         "labels",
+        "settings/vacation",
         "drafts/r-1",
     ],
 )
@@ -222,6 +223,7 @@ _MAIL = {"gmail.readonly", "gmail.labels", "gmail.drafts"}
         (MailChoice(on=True), _MAIL),
         (MailChoice(on=True, send=True), _MAIL | {"gmail.send"}),
         (MailChoice(on=True, organize=True), _MAIL | {"gmail.messages.modify"}),
+        (MailChoice(on=True, auto_reply=True), _MAIL | {"gmail.settings.basic"}),
         (MailChoice(on=True, send=True, organize=True), _MAIL | {"gmail.send", "gmail.messages.modify"}),
     ],
 )

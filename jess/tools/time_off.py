@@ -10,7 +10,9 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.auto_reply.opening import accounts_in, is_allowed
 from jess.commands.brain.in_runs import NotSaidError, find_said, run_at_work
 from jess.commands.effects.requesting import DeclinedError, RequestEffect
 from jess.commands.time_off.adding import NO_OUT_OF_OFFICE, Asked, RecordTimeOff, find_places, time_off
@@ -52,12 +54,25 @@ class NewTimeOff(BaseModel):
         return self
 
 
+class ReplyOffer(BaseModel):
+    """An account people may write to meanwhile. `allowed`: you may turn its automatic reply on, once the user says yes."""
+
+    connection_id: UUID
+    account: str
+    allowed: bool
+
+
 class SpaceOff(BaseModel):
-    """`out_of_office`: of that kind in the calendar; otherwise an ordinary event, which counts the same in Jess."""
+    """
+    `out_of_office`: of that kind in the calendar; otherwise an ordinary event, which counts the same in Jess.
+
+    `replies`: the accounts to offer an automatic reply for.
+    """
 
     space_id: UUID
     out_of_office: bool
     event: EffectResult
+    replies: list[ReplyOffer] = []
 
 
 class TimeOffResult(BaseModel):
@@ -68,6 +83,12 @@ class TimeOffResult(BaseModel):
 
 # As `EffectResult`: code's own words and ids
 declare(TimeOffResult, Whose.YOURS)
+declare(ReplyOffer, Whose.YOURS)
+
+
+async def _replies(session: AsyncSession, space_id: UUID) -> list[ReplyOffer]:
+    found = await accounts_in(session, space_id)
+    return [ReplyOffer(connection_id=each.id, account=each.name, allowed=is_allowed(each)) for each in found]
 
 
 @tool(
@@ -75,7 +96,8 @@ declare(TimeOffResult, Whose.YOURS)
     "Take days off for the user, when they say they are off or away: nothing of those spaces is planned then. Give the"
     " ids of the spaces, from spaces_list: ask which when it isn't clear whether they are off work, off personal, or"
     " both. It adds an event for each to their calendar, at once or asked with a card: the answer says which. Google"
-    " declines no meeting for it. To move or end it, move or cancel its event.",
+    " declines no meeting for it. To move or end it, move or cancel its event. When `replies` names an account and the"
+    " user said nothing of it, offer in one line an automatic reply there, for mail_auto_reply.",
     NewTimeOff,
     answers=TimeOffResult,
     given_to=NOT_SUB_RUNS,
@@ -89,6 +111,7 @@ async def add(call: Call, new: NewTimeOff) -> Result:
             if run is None or await find_said(session, run, new.words) is None:
                 raise NotSaidError
         places = await find_places(session, new.space_ids)
+        replies = {each: await _replies(session, each) for each in new.space_ids}
     asked = Asked(new.first, new.last + timedelta(days=1), new.title, new.words)
     found, said, card = list[SpaceOff](), list[str](), None
     for space_id, place in places.items():
@@ -106,7 +129,8 @@ async def add(call: Call, new: NewTimeOff) -> Result:
                 raise
             made = Result(f"Declined: {place.space}", EffectResult(state="failed", problem=str(error)))
         assert isinstance(made.content, EffectResult)  # noqa: S101
-        found.append(SpaceOff(space_id=space_id, out_of_office=away, event=made.content))
+        offered = [] if made.content.state == "failed" else replies[space_id]
+        found.append(SpaceOff(space_id=space_id, out_of_office=away, event=made.content, replies=offered))
         said.append(made.said)
         card = card or made.decision_id
     return Result("; ".join(said), TimeOffResult(spaces=found), card)

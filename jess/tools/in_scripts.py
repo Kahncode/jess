@@ -32,6 +32,9 @@ _NEVER = frozenset(
         "import_list",
         "import_look",
         "import_read",
+        # With the user's words in a chat
+        "mail_auto_reply",
+        "mail_auto_reply_off",
         # With the user's words in a chat, and a script of its own
         "project_files_save",
         "project_files_take",

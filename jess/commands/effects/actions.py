@@ -26,6 +26,7 @@ from shared.calendar_contract import EventChange
 from shared.drive_contract import FileChange
 from shared.effect_contract import ActionName, Address, Target
 from shared.mail_contract import MailChange, MailSend
+from shared.reply_contract import AutoReply
 from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
 from shared.tool_use import ToolUse
@@ -61,6 +62,7 @@ class TargetState(FrozenData):
     email: EmailTold | None = None
     # Of a file: others see it, and what becomes of it
     others_see: bool = False
+    reply: AutoReply | None = None  # The automatic reply of a mailbox
 
 
 class YourEvent(FrozenData):
@@ -107,6 +109,8 @@ class Declared(FrozenData):
     mail: MailChange | None = None
     # The email it sends, compared in the same way
     send: MailSend | None = None
+    # The automatic reply as it leaves it, compared in the same way
+    reply: AutoReply | None = None
     # What it changes of a file, compared in the same way
     file: FileChange | None = None
     # The tool of a connected server it uses, compared in the same way

@@ -90,8 +90,7 @@ RUN_COMMANDS = frozenset(
         "blocks.unpin",
         "plan.write",
         "plan.next_week",
-        # The user works on one public holiday, as they say in a chat
-        "holidays.work",
+        "holidays.work",  # The user works on one public holiday, as they say in a chat
         # The scripts Jess writes, once they passed their checks. From a run that read someone else's words, only a draft
         "library.keep",
         "library.keep_draft",
@@ -99,6 +98,7 @@ RUN_COMMANDS = frozenset(
         "skills.write",
         # Questions to you: each has its own change set
         "plan.close_cards",
+        "auto_reply.close_cards",
         "decisions.raise",
         "decisions.raise_approval",
         # An import that is gone through ends, as you say in its chat

@@ -1,5 +1,5 @@
-// What Jess may do in an account's mailbox (setup-0-google-mail.js, D141): use mail or not, then send, and label and
-// archive, each on its own. In the guide before the first sign-in, and on a connected account (account-mail.tsx).
+// What Jess may do in an account's mailbox (setup-0-google-mail.js, D141): use mail or not, then send, label and archive,
+// and turn on automatic replies, each on its own. In the guide before the first sign-in, and on a connected account (account-mail.tsx).
 
 import type { ReactNode } from "react";
 
@@ -12,6 +12,10 @@ const PARTS: Record<MailPart, { name: string; note: string }> = {
   on: { name: "Use mail in this account", note: "Off, I only use calendars and contacts" },
   send: { name: "Send", note: "Asks before every send, unless you allow someone by name" },
   organize: { name: "Label and archive", note: "Asks first, until you say I needn't" },
+  auto_reply: {
+    name: "Turn on automatic replies",
+    note: "For your time off. Shows you the text first",
+  },
 };
 
 export function MailSection({
@@ -56,6 +60,7 @@ export function MailSection({
             />
             {part("send", notes.send)}
             {part("organize", notes.organize)}
+            {part("auto_reply", notes.auto_reply)}
           </>
         )}
       </Lines>

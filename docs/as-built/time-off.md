@@ -5,9 +5,9 @@ Being off is an event in your calendar, for one space or several
 migrations 0134 and 0138; `jess/commands/time_off/`). Nothing of a space that is off is planned in it, but for what
 [rules you confirmed](#what-is-still-fine) let through.
 
-**Not built yet** (M17): paused routines, held notifications, the return briefing, Gmail's automatic reply, and the
-screens, but for its [bands in the Week](web-plan.md#the-week). The rules say which routines pause and what may reach
-you, and nothing reads that part yet.
+**Not built yet** (M17): paused routines, held notifications, the return briefing, and the screens, but for its
+[bands in the Week](web-plan.md#the-week). The rules say which routines pause and what may reach you, and nothing reads
+that part yet.
 
 ## Where a period comes from
 
@@ -38,6 +38,11 @@ so it is changed back there.
   an event. It is raised once for each event, follows its dates while it is open, and closes when the event is gone or
   is time off already. Your answer applies to the event as it is then, with undo.
 - All a title can change is whether the card is raised.
+
+## The automatic reply
+
+When you take time off in a chat, Jess offers to turn on [Gmail's automatic reply](effects.md#the-automatic-reply) for
+those days. When that time off moves or ends, a card asks to change the reply or turn it off.
 
 ## What is planned
 

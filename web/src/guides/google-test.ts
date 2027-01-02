@@ -13,6 +13,7 @@ export type GoogleCheck =
   | "labels"
   | "sending"
   | "organizing"
+  | "autoReply"
   | "files"
   | "meetNotes"
   | "readingFiles"
@@ -33,6 +34,7 @@ export type GoogleProblem =
   | "labels_left_out"
   | "sending_left_out"
   | "organizing_left_out"
+  | "auto_reply_left_out"
   | "files_left_out"
   | "meet_notes_left_out"
   | "reading_files_left_out"
@@ -112,6 +114,12 @@ const LEFT_OUT = {
     step: 4,
     again: true,
   },
+  auto_reply_left_out: {
+    text: "I can't turn on automatic replies",
+    note: `${UNTICKED} I can still write one for you to copy.`,
+    step: 4,
+    again: true,
+  },
   files_left_out: {
     text: "I can't keep files in your Drive",
     note: `${UNTICKED} Everything else works without it.`,
@@ -150,6 +158,7 @@ const CHECKS: GuideTest<GoogleCheck, GoogleProblem>["checks"] = {
   labels: { text: "I can use my labels in your mail" },
   sending: { text: "I can send mail", note: "I ask first, unless you allow someone by name" },
   organizing: { text: "I can label and archive", note: "I ask first, until you say I needn't" },
+  autoReply: { text: "I can turn on automatic replies", note: "I show you the text first" },
   files: { text: "I can keep files in your Drive", note: "Only those I make" },
   meetNotes: { text: "I can read your notes from Google Meet" },
   readingFiles: { text: "I can read what you chose in Drive" },

@@ -179,7 +179,12 @@ async def test_sending_without_mail_is_refused(desk: MailDesk) -> None:
     refused = await desk.jess.api.put(path, headers=write_headers(), json={"on": False, "send": True})
 
     assert refused.status_code == 422
-    assert (await view(desk))["mail"]["choice"] == {"on": True, "send": False, "organize": False}
+    assert (await view(desk))["mail"]["choice"] == {
+        "on": True,
+        "send": False,
+        "organize": False,
+        "auto_reply": False,
+    }
 
 
 async def test_the_self_check_hears_of_each_mailbox_and_nothing_is_ever_sent(desk: MailDesk) -> None:

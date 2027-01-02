@@ -1,14 +1,16 @@
 # Mail
 
 Reading a connected account's mail and writing drafts in it, with only what you allowed (tech §5.1, features §14, D141,
-D142; migration 0060), in the API and on [its screens](web-connections.md#mail-of-an-account). What it writes and sends:
-[Writing and sending emails](mail-replies.md). What Jess makes of each email: [Sorting new mail](mail-sorting.md).
+D142, D207; migrations 0060 and 0140), in the API and on [its screens](web-connections.md#mail-of-an-account). What it
+writes and sends: [Writing and sending emails](mail-replies.md). What Jess makes of each email:
+[Sorting new mail](mail-sorting.md).
 
 ## What you allow
 
-- **Per account:** `connections.mail`, `mail_send` and `mail_organize`, all off at first, changed by
+- **Per account:** `connections.mail`, `mail_send`, `mail_organize` and `mail_auto_reply`, all off at first, changed by
   `PUT /api/connections/{id}/mail` (the command `connections.choose_mail`). With mail on, reading, Jess's labels and
-  drafts always come; sending, and labelling with archiving, are each a choice of their own, refused without mail.
+  drafts always come; sending, labelling with archiving, and automatic replies are each a choice of their own, refused
+  without mail.
 - **What Google is asked** is what is on (`MailChoice.permissions()` in
   [`shared/sign_in_contract.py`](../../shared/sign_in_contract.py), as Google's scopes in
   [`permissions.py`](../../jess_secrets/google/permissions.py)):
@@ -18,6 +20,7 @@ D142; migration 0060), in the API and on [its screens](web-connections.md#mail-o
   | mail | `gmail.readonly`, `gmail.labels`, `gmail.drafts` |
   | sending | `gmail.send` |
   | labelling and archiving | `gmail.messages.modify` |
+  | automatic replies | `gmail.settings.basic`: Google has no narrower one that changes them |
 
 - **Turned on later:** the next sign-in asks for what is missing alone, and Google adds it to the rest
   (`include_granted_scopes`). Google adds all that was ever granted to the project, not only the last sign-in's, so
@@ -51,8 +54,12 @@ only for a sign-in with mail.
 - **Sending** is `messages/send` alone, with the permission to send, and only the very email your yes or your rules
   allow: `secrets` reads it again and compares its draft, recipients, subject, text, HTML form and files
   ([how](mail-replies.md#sending)). `drafts/send` is always refused (`effect_not_allowed`), whatever the token allows.
-- **Everything else is refused**, so no email is deleted or moved to the trash or to Spam, and Gmail's settings are
-  neither read nor changed.
+- **The automatic reply** is `settings/vacation` alone, with its permission
+  ([`auto_reply.py`](../../jess_secrets/google/auto_reply.py)). It is read, and changed only to the very reply of your
+  yes or your undo: its text, its dates and who gets it. No trust rule is enough
+  ([effects](effects.md#the-automatic-reply)).
+- **Everything else is refused**, so no email is deleted or moved to the trash or to Spam, and none of Gmail's other
+  settings, such as filters and forwarding, is read or changed.
 
 **The send probe** ([`send_probe.py`](../../jess_secrets/google/send_probe.py)) says whether an account's token could
 send.
