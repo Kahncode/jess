@@ -28,7 +28,7 @@ class PassedTime(Base):
     day: Mapped[date] = mapped_column(Date, index=True)
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # Something in your calendar was there: the task wasn't put off (tech §3.13)
+    # Something in your calendar was there, or you were on a trip that it waits out: it wasn't put off (tech §3.13)
     event_there: Mapped[bool] = mapped_column(Boolean)
     # What gave the task its new time; None: nothing did when it was found
     change_set_id: Mapped[UUID | None] = mapped_column(Uuid)

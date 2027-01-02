@@ -23,7 +23,7 @@ from jess.db.database import Database
 from jess.db.pace_models import BlockChange, DayTime, FinishedTask, LearnedCapacity
 from jess.settings import JessSettings
 from tests.databases import ScratchDatabase, libpq
-from tests.planning_desk import PlanningDesk, at, planning_desk
+from tests.planning_desk import PlanningDesk, a_trip, at, planning_desk
 
 
 @pytest.fixture
@@ -60,7 +60,7 @@ def lasts(block: tuple[datetime, datetime, bool]) -> int:
 
 
 async def test_what_took_longer_makes_the_next_plan_longer_and_what_you_said_stays(
-    desk: PlanningDesk, migrated_database: ScratchDatabase, monkeypatch: pytest.MonkeyPatch
+    desk: PlanningDesk, migrated_database: ScratchDatabase
 ) -> None:
     for title in ("One", "Two", "Three"):
         await desk.task(title, 60, mode=Mode.DEEP)
@@ -91,10 +91,8 @@ async def test_what_took_longer_makes_the_next_plan_longer_and_what_you_said_sta
     assert (deep["of"], deep["tasks"]) == ("mode", 3)
     assert 1.1 < deep["ratio"] < 1.2
 
-    async def off(*_: object) -> list[date]:
-        return [date(2026, 12, 24)]
-
-    monkeypatch.setattr(learning, "_LEFT_OUT", [off])
+    # What was done on a trip says nothing of a usual day
+    await desk.run(a_trip(at(24, 9), at(25, 20)))
     await night(desk, at(26, 4))
     assert [(each["ratio"], each["tasks"]) for each in (await learned(desk))["lengths"]] == [(1, 0)]
 

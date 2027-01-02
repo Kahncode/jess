@@ -118,7 +118,7 @@ FILLING = [
     "work.offer",
     "workspaces.more_room",
     "writing.add_part",
-    "trips.add",  # last: the project it makes would be one of the review's above
+    "trips.hold",  # last: the project its trip makes would be one of the review's above
 ]
 
 # What a run read of the library, which its tools note
@@ -192,7 +192,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
     await session.execute(text(_LOOKED), {"item": item.id})
-    for statement in (_READ, READ_FOR_TRIPS, *_SKILLS, *_LEARNED, *_GOALS):
+    for statement in (_READ, *READ_FOR_TRIPS, *_SKILLS, *_LEARNED, *_GOALS):
         await session.execute(text(statement))
     await fill_writing(session)
     await fill_push(session)

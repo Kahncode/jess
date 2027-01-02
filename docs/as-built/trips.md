@@ -1,6 +1,6 @@
 # Trips and your time zone
 
-When you are away, and what time it is for you then ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.10](../spec/technical/03-time.md); `jess/commands/zones.py`, `jess/commands/trips/`; migration 0133). On screen: the cards in the Inbox only.
+When you are away, and what time it is for you then ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.10](../spec/technical/03-time.md); `jess/commands/zones.py`, `jess/commands/trips/`; migrations 0133 and 0134). On screen: the cards in the Inbox only.
 
 ## The time zone you are in
 
@@ -22,9 +22,9 @@ In the change set that adds, changes or removes a trip, undo included:
 
 ## A trip
 
-`trips`: its place, time zone, start, end (none: until you are back), base address, project, and `home_time`, for one on which you keep home's time. `trip_events` has its events of your calendars, each the way there (`goes`), a stay (`stays`) or the way back (`returns`), with its times.
+`trips`: its place, time zone, start, end (none: until you are back), base address, whether you have a bike there (`bike`, false unless you say so), project, and `home_time`, for one on which you keep home's time. `trip_events` has its events of your calendars, each the way there (`goes`), a stay (`stays`) or the way back (`returns`), with its times.
 
-- **Its project** is the one given. Else, for a trip found in your calendar, the open project with the place in its title, when there is one alone that no trip has. Else a new one, named after the place. Removing a trip leaves its project.
+- **Its project** (`projects.py`) is the one given. Else the open project with the place in its title, when there is one alone that no trip has: it is linked as it is, and the card says which. Else a new one, named after the place, with the trip's days as its time box. Removing a trip leaves its project; undoing its adding takes back the project only when it made one. What you have Jess prepare for the trip goes under it, as the chat is told.
 - **Commands:** `trips.add`, `trips.change` and `trips.remove`, only yours: no run can use them. In a chat or a routine, `trips_read` reads them, and `trips_propose_add`, `trips_propose_change` and `trips_propose_remove` raise an approval card (`proposals.trip`), whose yes is `proposals.change_trip`. The days and times given there are on home's clock: without times, from the start of the first day to the end of the last.
 
 ## Found in your calendar
@@ -55,10 +55,36 @@ The app reports it (`PUT /api/settings/device`). When it changes to another cloc
 - **The same zone** isn't asked about again within 14 days.
 - **With no home time zone set,** the first one reported stands for it, and is kept as home's when another is reported.
 
+## What a trip changes in your plan
+
+The plan reads all of it from the trips at each replan (`jess/commands/planning/away.py`), so a trip that is off gives everything back.
+
+- **The days you travel** have at most 2 hours of planned tasks: a rule of the kind `limit_travel_day`, written with [the other defaults](scheduling.md), that you change or remove in Schedule rules. "When possible", it gives way for urgent work only, as the [daily limit](scheduling.md#days-longer-than-your-limit) does; meetings don't count in it. They are the days a trip begins and ends, at home, and those of the events of its way there and back.
+- **Due dates further out** count those days, and what waits for home, as the weeks planned do.
+- **Nothing is learned** about [your pace](scheduling.md#what-is-learned) from the days of a trip, the first and the last included.
+
+### What waits until you are home
+
+A task that can only be done at home isn't planned during the trip. From four weeks before one, the worker looks at your open tasks (`placing.py`), but for those under the trip's project:
+
+1. **Those with a place,** by code: whether it is in your city, within the distance of your travel rules from home. Only the answer is kept (`trip_items`), never where the place is. A place nobody finds counts as in your city. Google Maps that doesn't answer is asked again after 30 minutes. A task that gets another place is looked at again.
+2. **The others,** in one typed call for the trip (`wait_run.py`, run `trips.wait_run`), up to 200 of them, those due first. It is tainted, with no tool, and all it can do is have a task wait. A call that failed is tried again, three times in all. Without a key for Google Maps or a home, it reads those with a place too. One added after the call, without a place, is planned as any other.
+
+- **It holds at once** (`trips.hold`): the task's times during the trip are freed, but for one you pinned. The next plan gives it a time after the trip, or before it. One due during the trip is looked at anew right away, as a new task is: it goes before the trip, or its card says it doesn't fit.
+- **One card for a trip** (`trips.waits`) lists them, up to 100. A yes can leave out any of them (`left_out`), which are then planned on the trip, and a no leaves out all (`trips.answer_waits`). What you said is never judged again. When more wait later, the card is about those alone.
+- **It didn't slip:** a time that passes during the trip isn't taken for one that slipped, nor ever counted as put off.
+
+### Getting around there
+
+- **From where you stay:** during the trip, the base address is where each day starts and ends, for the [travel blocks](scheduling.md#travel-blocks) and the plan (`jess/commands/travel/stays.py`). Without one, the way isn't known, and says so (`no_base`).
+- **On foot** up to the distance you walk, else **by public transport**, then a taxi when nothing else does (`on_a_trip`). By bike only when you said there is one. A trip by another mode you ask for stays so.
+- **A flight or a train of the trip** has its way there, from home or from where you stay, without your bike, and none back. One that follows another has none, nor has the stay itself. The way home from where you land isn't planned.
+- **A task near where you stay,** nearer than to home, has its way from there, and is planned during the trip when it has the room.
+
 ## Not yet
 
-What a trip changes in the plan (travel days, items tied to home, ways to travel, the base address), and its screens.
+Its screens: leaving out one task of the card `trips.waits` is in the API alone.
 
 ## Tests
 
-`tests/test_zones.py` (each day once and in order, over trips both ways and clock changes, as a property), `tests/test_trips.py` (what moves and what stays, undo, nothing twice, the database's clock, the device), `tests/test_trips_found.py` (what is a trip, one card, a flight that moves, a trip that is off), `tests/test_trips_security.py` (an invitation that names a far place), and a bank's hours on a trip in `tests/test_can_happen.py`.
+`tests/test_zones.py` (each day once and in order, over trips both ways and clock changes, as a property), `tests/test_trips.py` (what moves and what stays, undo, nothing twice, the database's clock, the device), `tests/test_trips_found.py` (what is a trip, one card, a flight that moves, a trip that is off), `tests/test_trips_plan.py` (what a trip changes in the plan), `tests/test_trips_security.py` (an invitation that names a far place, your tasks read before a trip), and a bank's hours on a trip in `tests/test_can_happen.py`.

@@ -10,6 +10,7 @@ The user of {name}, a personal assistant, wrote how they want {name} to work wit
 - `preferred`: rather planned between two times.
 - `hours`: only on these `days`, or only in these `windows`, given by their ids. "Nothing on Fridays" is every other day.
 - `limit_day`: at most so many minutes, or so many tasks, a day; between two times when it says so.
+- `limit_travel_day`: at most so many minutes of tasks on a day they travel: the day a trip begins or ends.
 - `limit_week`: at most so many minutes a week.
 - `longest_task`: the most of one task in one go.
 - `gap`: free time after each meeting, or with a `mode`, after each task of it.

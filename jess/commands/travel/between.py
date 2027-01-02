@@ -1,5 +1,5 @@
 """
-The trips of a day (features §7): from each place to the next, and from home and back at its two ends.
+The trips of a day (features §7): from each place to the next, and from home, or where you stay, and back at its ends.
 
 Each `Between` is worked out by itself, from what it says alone. So a digest of that tells whether a trip is to be
 worked out again, without asking Google Maps.
@@ -15,6 +15,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from jess.commands.travel.rules import TravelMode, TravelRules
+from jess.commands.travel.stays import Stay
 from jess.commands.travel.stops import Anchor, Stop
 
 
@@ -37,6 +38,12 @@ class Between:
     during: bool = False
 
     @property
+    def stay(self) -> Stay | None:
+        """Both are from the same one."""
+        stop = self.after or self.before
+        return stop.stay if stop else None
+
+    @property
     def keys(self) -> tuple[Key, ...]:
         """The way back from the first, and the way to the second, whether or not each needs a block."""
         back = [(self.before.anchor, Way.BACK)] if self.before else []
@@ -51,10 +58,10 @@ class Between:
 
 
 def betweens_of(stops: Iterable[Stop], zone: ZoneInfo) -> list[Between]:
-    """In order. A day is the one it begins on, where you are."""
-    days: dict[date, list[Stop]] = defaultdict(list)
+    """In order. A day is the one it begins on, where you are. The day you leave has two: from home, and from there."""
+    days: dict[tuple[date, Stay | None], list[Stop]] = defaultdict(list)
     for stop in sorted(stops, key=lambda each: (each.starts_at, each.ends_at, str(each.anchor))):
-        days[stop.starts_at.astimezone(zone).date()].append(stop)
+        days[stop.starts_at.astimezone(zone).date(), stop.stay].append(stop)
     found = []
     for day in days.values():
         last: Stop | None = None
@@ -63,8 +70,9 @@ def betweens_of(stops: Iterable[Stop], zone: ZoneInfo) -> list[Between]:
                 found.append(Between(None, stop, during=True))
                 continue
             found.append(Between(last, stop))
-            last = stop
-        found.append(Between(last, None))
+            last = None if stop.one_way else stop
+        if last is not None:
+            found.append(Between(last, None))
     return found
 
 
@@ -85,4 +93,5 @@ class Around:
         said += [between.before and between.before.ends_at.timestamp()]
         said += [between.after and between.after.starts_at.timestamp()]
         said += [asked.get(key) for key in between.keys]
+        said += [between.stay] if between.stay else []
         return hashlib.sha256(repr(said).encode()).hexdigest()

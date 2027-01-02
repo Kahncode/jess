@@ -16,6 +16,7 @@ from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.calendars.writes import WritableCalendar
 from jess.commands.places.views import PlaceSource
 from jess.commands.travel.physical import physical_place
+from jess.commands.travel.stays import Stay, Stays
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow, Connection
 from jess.db.item_models import Item
@@ -63,12 +64,19 @@ class Stop:
     place: PlaceOf
     # The main calendar its travel goes in. None: you didn't allow it, or there is none
     goes_in: WritableCalendar | None
+    # Where you stay then, on a trip. None: you are at home
+    stay: Stay | None = None
+    # You leave by it, as by a flight: nothing takes you back from there
+    one_way: bool = False
 
 
 async def read_stops(session: AsyncSession, starts_at: datetime, ends_at: datetime) -> list[Stop]:
     """All that is in the period, the earliest first: what began before it and still goes on has a way back in it."""
-    mains = await _Mains.read(session)
-    found = [*await _events(session, mains, starts_at, ends_at), *await _blocks(session, mains, starts_at, ends_at)]
+    mains, stays = await _Mains.read(session), await Stays.read(session)
+    found = [
+        *await _events(session, mains, stays, starts_at, ends_at),
+        *await _blocks(session, mains, stays, starts_at, ends_at),
+    ]
     return sorted(found, key=lambda each: (each.starts_at, each.ends_at, str(each.anchor)))
 
 
@@ -115,12 +123,16 @@ class _Mains:
         return self.by_connection.get(connection_id) if connection_id else None
 
 
-async def _events(session: AsyncSession, mains: _Mains, starts_at: datetime, ends_at: datetime) -> list[Stop]:
+async def _events(
+    session: AsyncSession, mains: _Mains, stays: Stays, starts_at: datetime, ends_at: datetime
+) -> list[Stop]:
     """
     Busy events you made or accepted, in a calendar of your own.
 
     One that Google made from a mail isn't one you accepted. Someone else's calendar, shared with you, says where they
     go. A meeting that is in two of your calendars is one, in the main one.
+
+    Of a trip, where you stay is no place to go to, nor is a flight that follows another: you are there.
     """
     event = CalendarEventRow
     query = (
@@ -136,13 +148,20 @@ async def _events(session: AsyncSession, mains: _Mains, starts_at: datetime, end
     for row, calendar, connection_id in (await session.execute(query)).all():
         if row.starts_at is None or row.ends_at is None or (address := physical_place(row.place)) is None:
             continue
-        anchor = Anchor(calendar_id=calendar, event_id=row.external_id)
-        stop = Stop(anchor, row.starts_at, row.ends_at, PlaceOf(address), mains.by_connection.get(connection_id))
+        leg, stay = stays.events.get(row.id), stays.at(row.starts_at)
+        if row.id in stays.events:
+            if leg is None or leg.stay is None:
+                continue
+            stay = leg.stay
+        anchor, goes_in = Anchor(calendar_id=calendar, event_id=row.external_id), mains.by_connection.get(connection_id)
+        stop = Stop(anchor, row.starts_at, row.ends_at, PlaceOf(address), goes_in, stay, one_way=leg is not None)
         found.setdefault((row.uid or f"{calendar} {row.external_id}", row.starts_at, row.ends_at), stop)
     return list(found.values())
 
 
-async def _blocks(session: AsyncSession, mains: _Mains, starts_at: datetime, ends_at: datetime) -> list[Stop]:
+async def _blocks(
+    session: AsyncSession, mains: _Mains, stays: Stays, starts_at: datetime, ends_at: datetime
+) -> list[Stop]:
     row = PlannedBlock
     query = (
         select(row.id, row.starts_at, row.ends_at, Item.space_id, Place)
@@ -155,5 +174,6 @@ async def _blocks(session: AsyncSession, mains: _Mains, starts_at: datetime, end
     for block_id, begins, ends, space_id, place in (await session.execute(query)).all():
         if begins is None or ends is None:
             continue
-        found.append(Stop(Anchor(block_id=block_id), begins, ends, _place_of(place), mains.of_space(space_id)))
+        goes_in = mains.of_space(space_id)
+        found.append(Stop(Anchor(block_id=block_id), begins, ends, _place_of(place), goes_in, stays.at(begins)))
     return found

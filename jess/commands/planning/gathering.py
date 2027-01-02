@@ -16,12 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.busy import BusyRange
 from jess.commands.objectives.weeks import WEEK, in_formats
+from jess.commands.planning.away import kept_off, until_home
 from jess.commands.planning.blocks import BlockNow
 from jess.commands.planning.capacity import read_capacity
 from jess.commands.planning.lengths import lengths, lengths_later
 from jess.commands.planning.rules import Hours, as_spans, read_hours
 from jess.commands.planning.sources import read_blocks, read_titles
-from jess.commands.planning.taken import avoided_times, taken_time
+from jess.commands.planning.taken import taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.planning.trips import Places, read_places
 from jess.commands.scheduling import spans
@@ -132,7 +133,6 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     Raises `UnansweredError` when a rule in your own words wasn't asked about this week yet (`own_answers.answered`).
 
     `week_asked`: plan from that week on, by its first day. What is planned before it stays, and nothing is added there.
-
     `keep_day`: this day is to be kept to your limit, whatever is urgent.
 
     `own_words`: with your rules in your own words. Without, none has to be asked, and nothing may be placed.
@@ -141,7 +141,7 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     first = horizon.first if week_asked is None else max(horizon.first, await in_formats(session, week_asked))
     from_at = max(now, comes_at(first, None, horizon.zone))
     weeks = max(1, (horizon.next - first) // WEEK)
-    every = {each.id: each for each in await read_wanted(session, first, weeks, horizon.zone)}
+    every = await until_home(session, await read_wanted(session, first, weeks, horizon.zone), now)
     blocks = await read_blocks(session, every, horizon.starts_at, now.astimezone(horizon.zone).date())
     minutes = lengths(list(every.values()), blocks, horizon.ends_at, now, skipped=lambda each: _later(each, horizon))
     # Never moved; or to do, with nothing to plan in these weeks: you put it on a day, or moved the rest to a later week
@@ -160,7 +160,7 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     hours = await read_hours(session, every_id, horizon.days, until, now, horizon.zone, busy, **kept)
     taken = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in busy)
     within = spans.Span(from_at, max(from_at, until)) if from_at > now else None
-    room = _Room(every, hours.allowed, horizon, taken, await avoided_times(session, now), within)
+    room = _Room(every, hours.allowed, horizon, taken, await kept_off(session, now), within)
     week = Week(
         period=Span(starts_at=horizon.starts_at, ends_at=horizon.ends_at),
         now=now,

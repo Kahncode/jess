@@ -88,6 +88,7 @@ export function parametersOf(kind: Kind, draft: Draft): Parameters | null {
     case "limit_day":
       return dayLimit(draft);
     case "gap":
+    case "limit_travel_day":
     case "limit_week":
     case "longest_task":
       return minutes ? { kind, minutes } : null;

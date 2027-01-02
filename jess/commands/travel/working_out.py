@@ -15,6 +15,7 @@ from jess.commands.places.maps_key import places_with_key
 from jess.commands.travel.between import Between, Key, Way
 from jess.commands.travel.choosing import Choice, ModeReason, choose_mode, kilometers
 from jess.commands.travel.rules import TravelMode
+from jess.commands.travel.stays import Stay
 from jess.commands.travel.stops import PlaceOf, Stop
 from jess.commands.travel.times import PASSING, Travel, Trip, Unknown, WhyUnknown, travel_time
 from jess.providers.places import Position
@@ -53,11 +54,23 @@ class Ways:
 
     travel: Travel
     home: str | None
+    # On a trip: the day starts and ends there
+    stay: Stay | None = None
+
+    def on(self, stay: Stay | None) -> Ways:
+        return replace(self, stay=stay)
 
     @property
     def at(self) -> PlaceOf | None:
-        """Home, as a place."""
-        return None if self.home is None else PlaceOf(self.home)
+        """Where the day starts and ends, as a place."""
+        address = self.stay.address if self.stay else self.home
+        return None if address is None else PlaceOf(address)
+
+    async def at_start(self) -> Position | Unknown:
+        """Where you stay on a trip, or home."""
+        if self.stay is None or self.stay.address == self.home:
+            return await self.at_home()
+        return Unknown(WhyUnknown.NO_BASE) if self.at is None else await self.position(self.at)
 
     async def at_home(self) -> Position | Unknown:
         if self.home is None:
@@ -70,7 +83,7 @@ class Ways:
         return Unknown(WhyUnknown.NO_KEY if no_key else WhyUnknown.HOME_NOT_FOUND)
 
     async def position(self, place: PlaceOf) -> Position | Unknown:
-        if self.at is not None and place.is_same(self.at):
+        if self.home is not None and place.is_same(PlaceOf(self.home)):
             return await self.at_home()
         try:
             return await self._ask(place) or Unknown(WhyUnknown.PLACE_NOT_FOUND)
@@ -82,15 +95,16 @@ class Ways:
             return Unknown(WhyUnknown.NO_ANSWER)
 
     async def _ask(self, place: PlaceOf) -> Position | None:
-        """By its ID at Google Maps, or else by its address, near home first."""
+        """By its ID at Google Maps, or else by its address, near where you are first."""
         travel = self.travel
         places = await places_with_key(travel.session, travel.client)
         if places is None:
             raise NotSignedInError
         if place.ref is not None:
             return await travel.places.at_id(places, place.ref, travel.now)
-        home = await self.at_home()
-        near = home if isinstance(home, Position) else None
+        # Where you stay is asked for as it is: near home, it would be another of the same name
+        start = None if place == self.at else await self.at_start()
+        near = start if isinstance(start, Position) else None
         return await travel.places.at_address(places, place.address, travel.now, near)
 
     async def choose(
@@ -98,7 +112,7 @@ class Ways:
     ) -> Choice | Unknown:
         """By the mode asked for, whatever it takes, or by your rules."""
         if asked is None:
-            return await choose_mode(self.travel, trip, available)
+            return await choose_mode(self.travel, trip, available, self.stay)
         time = await travel_time(self.travel, trip, asked)
         if isinstance(time, Unknown):
             return time
@@ -107,7 +121,7 @@ class Ways:
 
 async def work_out(ways: Ways, between: Between, asked: Mapping[Key, TravelMode]) -> dict[Key, Leg]:
     """A leg for each of its keys."""
-    before, after = between.before, between.after
+    ways, before, after = ways.on(between.stay), between.before, between.after
     if before is None or after is None:
         if after is None:
             return {} if before is None else {(before.anchor, Way.BACK): await _back(ways, before, asked)}
@@ -176,13 +190,13 @@ async def _choice(  # noqa: PLR0913, PLR0917 - a trip, and what limits it
     asked: TravelMode | None,
     available: timedelta | None,
 ) -> Choice | Unknown:
-    """`ends`: None is home. Nothing is asked for a trip that couldn't be written."""
+    """`ends`: None is where the day starts and ends. Nothing is asked for a trip that couldn't be written."""
     one, other = (each or ways.at for each in ends)
     if one is not None and other is not None and one.is_same(other):
         return Unknown(WhyUnknown.SAME_PLACE)
     if stop.goes_in is None:
         return Unknown(WhyUnknown.NOT_ALLOWED)
-    origin, destination = [await ways.position(each) if each else await ways.at_home() for each in ends]
+    origin, destination = [await ways.position(each) if each else await ways.at_start() for each in ends]
     if isinstance(origin, Unknown):
         return origin
     if isinstance(destination, Unknown):

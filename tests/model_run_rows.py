@@ -69,6 +69,8 @@ MODEL_RUNS = {
     ("calendar.notes_run", "shared"): ModelRun(frozenset(), tainted=True),
     # Your travel events read for trips: a card, or one of its own closed (tests/test_trips_security.py)
     ("trips.look_run", "shared"): ModelRun(frozenset({"decisions.raise", "trips.close_cards"}), tainted=True),
+    # Your tasks read before a trip: some wait until you are home, and a card says which (tests/test_trips_security.py)
+    ("trips.wait_run", "shared"): ModelRun(frozenset({"trips.hold", "decisions.raise"}), tainted=True),
     # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
     ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
     # Which of your emails wait for an answer: it leaves nothing but that
@@ -110,8 +112,8 @@ OF_IMPORTS = {"imports.part_run", "imports.write_run"}
 OF_MEETINGS = {"meetings.look_run"}
 # That of a watch, with the one that mends its script: tests/test_watching.py
 OF_WATCHES = {"conditions.look"}
-# That of your trips: tests/test_trips_security.py
-OF_TRIPS = {"trips.look_run"}
+# Those of your trips: tests/test_trips_security.py
+OF_TRIPS = {"trips.look_run", "trips.wait_run"}
 # Those of goals: tests/test_goal_measures.py
 OF_GOALS = {"goals.propose", "measures.look"}
 # Each has a test of its own, not the one of the others
