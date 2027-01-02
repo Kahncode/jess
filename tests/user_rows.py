@@ -201,17 +201,15 @@ async def fill(session: AsyncSession) -> None:
     await start_replan(session)
     await reserve(session, Purpose(Role.CHAT), picked("example/large"), Decimal("0.01"), typed=False)
     await rest(session, picked("example/large"), "model_busy", None, whole_place=False)
-    await keep_listed(
-        session, SpeechModel, [{"model": "example/ear", "name": "Ear", "second_price": Decimal("0.00001")}]
-    )
+    ear = {"model": "example/ear", "name": "Ear", "second_price": Decimal("0.00001")}
+    await keep_listed(session, SpeechModel, [ear])
     finder = {"model": "example/finder", "name": "Finder", "read_price": Decimal("0.00001")}
     await keep_listed(session, EmbeddingModel, [finder])
     sayer = {"model": "cedar/sayer", "name": "Sayer", "character_price": 1, "second_price": 0, "voices": ["anna"]}
     await keep_listed(session, VoiceModel, [sayer])
     await turn_on(session, COMPUTER, "203.0.113.7", "198.51.100.4")
     await signed_in_token(session)
-    stored = idempotency.StoredResponse(200, "application/json", b"{}")
-    await idempotency.store(session, "key", b"request", stored)
+    await idempotency.store(session, "key", b"request", idempotency.StoredResponse(200, "application/json", b"{}"))
     await record_secret_events(session, FakeVault([added(user := await require_user(session)), used(user)]))
     happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
     await record_result(

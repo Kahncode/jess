@@ -16,15 +16,7 @@ from uuid import UUID
 
 from pydantic_ai import RunContext
 from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior
-from pydantic_ai.messages import (
-    BinaryContent,
-    ImageUrl,
-    ModelMessage,
-    ModelRequest,
-    ModelResponse,
-    ModelResponseStreamEvent,
-    UserPromptPart,
-)
+from pydantic_ai.messages import ModelMessage, ModelResponse, ModelResponseStreamEvent
 from pydantic_ai.models import Model, ModelRequestParameters, StreamedResponse
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.settings import ModelSettings
@@ -41,6 +33,7 @@ from jess.ai.failures import (
     NoCreditError,
     failure_of,
 )
+from jess.ai.pictures import has_pictures
 from jess.commands.models.picks import Pick
 from jess.commands.models.places import ABOUT
 from jess.commands.models.rests import Rest, Rests, answered, read_rests, rest
@@ -74,7 +67,7 @@ class ListedModel(FallbackModel):
         model_settings: ModelSettings | None,
         model_request_parameters: ModelRequestParameters,
     ) -> ModelResponse:
-        tries = _Tries(self, _has_pictures(messages))
+        tries = _Tries(self, has_pictures(messages))
         while True:
             model = (await tries.next()).model
             try:
@@ -99,7 +92,7 @@ class ListedModel(FallbackModel):
             prepared = model.prepare_messages(messages, model_request_parameters)
             return model.request_stream(prepared, model_settings, model_request_parameters, run_context)
 
-        streamed = _Streamed(model_request_parameters, self, _Tries(self, _has_pictures(messages)), begin)
+        streamed = _Streamed(model_request_parameters, self, _Tries(self, has_pictures(messages)), begin)
         try:
             await streamed.open()
             yield streamed
@@ -294,9 +287,3 @@ class _Streamed(StreamedResponse):
     @override
     def timestamp(self) -> datetime:
         return self.inner.timestamp
-
-
-def _has_pictures(messages: Sequence[ModelMessage]) -> bool:
-    parts = [part for each in messages if isinstance(each, ModelRequest) for part in each.parts]
-    given = [part.content for part in parts if isinstance(part, UserPromptPart) and not isinstance(part.content, str)]
-    return any(isinstance(each, ImageUrl | BinaryContent) for content in given for each in content)
