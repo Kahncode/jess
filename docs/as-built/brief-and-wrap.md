@@ -97,7 +97,8 @@ other day (`jess/commands/routines/returning.py`, pure).
 | `return.waited` | what was prepared or asked with no hurry; then each approval that expired meanwhile: "Expired, so I did nothing" |
 | `return.happened` | the tasks Jess finished, what else it did, what came in, and how many emails were sorted |
 
-Ten rows of each sort at most, then how many more there are. Code picks and orders them, so it is whole without a model.
+Ten rows of each sort at most, then how many more there are. Emails to answer stop at ten, and what came in and what
+else Jess did at the last five, with no count of the rest. Code picks and orders them, so it is whole without a model.
 
 ## Tests
 

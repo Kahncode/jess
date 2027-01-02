@@ -256,9 +256,9 @@ Everything Jess does by itself, and stopping it (features §9; `jess/commands/au
     - a routine's last 10 runs and the last 10 [scripts that broke in it](learning.md#a-script-that-breaks) (`repairs`),
     - what starts one that no time does, in words (`starts_on`),
     - in `uses` the [scripts](scripts.md) and [skills](skills.md) in use that its parts name or its runs used.
-  - Each is in one `group`, the first that fits: `running_now` (a run running), `paused` (itself, its space or its
-    task), `failed` (its last run failed or was blocked), `not_on_yet`, `today` or `later` by its next time where you
-    are, and `when_something_happens` (a condition with no time, or a routine that starts on an event).
+  - Each is in one `group`, the first that fits: `running_now` (a run running), `paused` (itself, its space, its
+    task or your time off), `failed` (its last run failed or was blocked), `not_on_yet`, `today` or `later` by its next
+    time where you are, and `when_something_happens` (a condition with no time, or a routine that starts on an event).
   - Sorted by the groups in that order, then by next time.
   - Your own repeating tasks aren't in it.
 - **Run now:** a routine that is on runs from its wake (`routines.run_now`), even while paused; one never on is

@@ -90,7 +90,8 @@ example); the services scripts may use, each with Take back, which names the scr
 
 `web/src/routes/automations/`, from `jess-automations.js`: everything Jess does by itself (`GET /api/automations`) in
 its groups (Running now, Failed, Today, Later, When something happens, Not on yet, Paused), each row with its kind's
-icon, a line under it (paused until when, not on yet, failed) and its next time; the space switcher and the kinds
+icon, a line under it (paused or you are off, until when; not on yet; failed) and its next time; the space
+switcher and the kinds
 (Routines, Conditions, Follow-ups, Reminders) filter it.
 
 - The pane, beside the list on a computer, and on a phone in its place with Back to the list, says what it does (for a

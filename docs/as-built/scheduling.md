@@ -274,13 +274,13 @@ How long things take you, and how much you get done ([features §9c](../spec/fea
   relaxed, and no card offers an exception. The check of due dates after the weeks planned leaves them out, and keeps to
   your daily limit. Each is less a buffer, a quarter of how far apart the lengths were, 20% at most. With nothing
   learned there is none of them, and no daily limit on the whole day and everything means none either.
-- **Days left out:** another part registers a function with `leave_out`, which gives the days nothing is learned from.
-  [Trips](trips.md#what-a-trip-changes-in-your-plan) do.
+- **Days left out** of all that is learned: those noted as `off`, and those another part gives with a function it
+  registers with `leave_out`, as [trips](trips.md#what-a-trip-changes-in-your-plan) do.
 - **The API:** `GET /api/plan/learned` has the usual day, what it is planned up to, and each ratio, with how many days
   or tasks each rests on.
 - **Tests:** `tests/test_pace.py` (ten weeks of writing that takes half as long again, one very late task, and property
   tests of the bounds), `tests/test_pace_plan.py` (from a block made longer to the next plan, an event in a task's
   place, a day filled up to what gets done).
 
-**Not yet:** days of overtime left out of what is learned ([tech §3.9](../spec/technical/03-time.md)), days off left out
-(M17), and their screens.
+**Not yet:** days of overtime left out of what is learned ([tech §3.9](../spec/technical/03-time.md)), and the
+screens of what is learned.
